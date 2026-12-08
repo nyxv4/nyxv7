@@ -11,6 +11,7 @@ local BallService = require(script.Parent.BallService)
 local DuelService = require(script.Parent.DuelService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
+local StatsService = require(script.Parent.StatsService)
 
 local PenaltyService = {}
 
@@ -177,6 +178,9 @@ finish = function()
 	ProgressionService.AddXP(s.Player, Config.XP.MatchParticipation + (won and Config.XP.PenaltyWin or Config.XP.PenaltyLoss))
 	ProgressionService.AddDiamonds(s.Player, won and Config.Diamonds.PenaltyWin or 0)
 	ProgressionService.RefreshLeaderstats(s.Player)
+	if won then
+		StatsService.CheckWinMilestone(s.Player)
+	end
 	Remotes.Get("PenaltyState"):FireClient(s.Player, { Active = false, You = s.You, CPU = s.CPU, Won = won })
 	Remotes.Get("Notify"):FireClient(s.Player, won and ("Shootout won " .. s.You .. "-" .. s.CPU) or ("Shootout lost " .. s.You .. "-" .. s.CPU))
 	if s.Keeper then s.Keeper:Destroy() end

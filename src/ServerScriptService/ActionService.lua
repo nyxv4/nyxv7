@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Config)
 local Remotes = require(ReplicatedStorage.RemoteDefs)
 
 local BallService = require(script.Parent.BallService)
+local StatsService = require(script.Parent.StatsService)
 
 local ActionService = {}
 
@@ -59,6 +60,20 @@ local function ballNear(hrp: BasePart, range: number): BasePart?
 	return ball
 end
 
+-- Player rating with a playable default while data loads.
+local function stat(player: Player, name: string): number
+	return StatsService.Stat(player, name) or 60
+end
+
+-- Aim jitter: spread is in radians, applied as small horizontal noise.
+local function jitter(dir: Vector3, spread: number): Vector3
+	if spread <= 0 then
+		return dir
+	end
+	local n = dir + Vector3.new((math.random() - 0.5) * 2 * spread, 0, (math.random() - 0.5) * 2 * spread)
+	return n.Magnitude < 0.05 and dir or n.Unit
+end
+
 -- A goal's mouth centre. sign = +1 for the +X goal, -1 for -X.
 local function goalCenter(sign: number): Vector3
 	return Vector3.new(sign * (P.Length / 2), 0, 0)
@@ -81,12 +96,12 @@ local function applyStance(player: Player, hum: Humanoid, stance: string?)
 		hum.WalkSpeed = 0
 		return
 	end
-	if stance == "Sprint" then
-		hum.WalkSpeed = Config.Movement.Sprint
+	if stance == "Sprint" and player:GetAttribute("Exhausted") ~= true then
+		hum.WalkSpeed = Config.Curves.SprintSpeed(stat(player, "PAC"))
 	elseif stance == "Jockey" then
 		hum.WalkSpeed = Config.Movement.Jockey
 	else
-		hum.WalkSpeed = Config.Movement.Walk
+		hum.WalkSpeed = Config.Curves.RunSpeed(stat(player, "PAC"))
 	end
 end
 
@@ -97,8 +112,10 @@ local function doShoot(player: Player, hrp: BasePart, action: any)
 		return
 	end
 	local charge = math.clamp(tonumber(action.Charge) or 0, 0, 1)
-	local power = A.Shoot.MinPower + (A.Shoot.MaxPower - A.Shoot.MinPower) * charge
-	BallService.Kick(validDirection(action.Dir), power, {
+	local sho = stat(player, "SHO")
+	local power = (A.Shoot.MinPower + (A.Shoot.MaxPower - A.Shoot.MinPower) * charge)
+		* Config.Curves.ShotPowerMult(sho)
+	BallService.Kick(jitter(validDirection(action.Dir), Config.Curves.ShotSpread(sho)), power, {
 		UserId = player.UserId, Team = BallService.TeamOf(player), Lift = A.Shoot.Lift,
 	})
 end
@@ -138,8 +155,9 @@ local function doPass(player: Player, hrp: BasePart, action: any)
 	if not ball then
 		return
 	end
+	local pas = stat(player, "PAS")
 	local dir = validDirection(action.Dir)
-	local target, dist = bestPassTarget(player, hrp, dir, A.Pass.Lead)
+	local target, dist = bestPassTarget(player, hrp, dir, A.Pass.Lead * Config.Curves.PassLead(pas))
 	local power, aim = A.Pass.BasePower, dir
 	if target then
 		aim = (target - ball.Position)
@@ -147,7 +165,8 @@ local function doPass(player: Player, hrp: BasePart, action: any)
 		aim = aim.Magnitude < 0.1 and dir or aim.Unit
 		power = math.clamp(A.Pass.BasePower + dist * 0.55, A.Pass.BasePower, A.Pass.MaxPower)
 	end
-	BallService.Kick(aim, power, { UserId = player.UserId, Team = BallService.TeamOf(player), Lift = 0.04 })
+	power *= Config.Curves.PassPowerMult(pas)
+	BallService.Kick(jitter(aim, Config.Curves.PassSpread(pas)), power, { UserId = player.UserId, Team = BallService.TeamOf(player), Lift = 0.04 })
 end
 
 local function doThrough(player: Player, hrp: BasePart, action: any)
@@ -155,8 +174,9 @@ local function doThrough(player: Player, hrp: BasePart, action: any)
 	if not ball then
 		return
 	end
+	local pas = stat(player, "PAS")
 	local dir = validDirection(action.Dir)
-	local target, dist = bestPassTarget(player, hrp, dir, A.Through.Lead)
+	local target, dist = bestPassTarget(player, hrp, dir, A.Through.Lead * Config.Curves.PassLead(pas))
 	local power = A.Through.BasePower
 	local aim = dir
 	if target then
@@ -165,7 +185,8 @@ local function doThrough(player: Player, hrp: BasePart, action: any)
 		aim = aim.Magnitude < 0.1 and dir or aim.Unit
 		power = math.clamp(A.Through.BasePower + dist * 0.4, A.Through.BasePower, A.Through.MaxPower)
 	end
-	BallService.Kick(aim, power, { UserId = player.UserId, Team = BallService.TeamOf(player), Lift = 0.12 })
+	power *= Config.Curves.PassPowerMult(pas)
+	BallService.Kick(jitter(aim, Config.Curves.PassSpread(pas)), power, { UserId = player.UserId, Team = BallService.TeamOf(player), Lift = 0.12 })
 end
 
 local function doLob(player: Player, hrp: BasePart, action: any)
@@ -191,12 +212,16 @@ local function doHeader(player: Player, hrp: BasePart, action: any)
 end
 
 local function doTackle(player: Player, hrp: BasePart, action: any)
-	local ball = ballNear(hrp, A.Tackle.Range)
+	local ball = ballNear(hrp, Config.Curves.TackleRange(stat(player, "DEF")))
 	if not ball then
 		return
 	end
 	local dribbler = BallService.Dribbler()
 	if dribbler and dribbler ~= player then
+		-- Shielding: a strong dribbler can shrug off a standing tackle.
+		if math.random() < Config.Curves.ShieldResist(stat(dribbler, "PHY")) * 0.5 then
+			return
+		end
 		BallService.ReleasePossession(dribbler)
 	end
 	-- Poke the ball in the tackler's facing direction.
@@ -206,7 +231,7 @@ local function doTackle(player: Player, hrp: BasePart, action: any)
 end
 
 local function doSlide(player: Player, hrp: BasePart, hum: Humanoid, action: any)
-	local ball = ballNear(hrp, A.Slide.Range)
+	local ball = ballNear(hrp, Config.Curves.SlideRange(stat(player, "DEF")))
 	moveLock[player] = os.clock() + Config.Movement.SlideRecovery
 	hum.WalkSpeed = 0
 	task.delay(Config.Movement.SlideRecovery, function()
@@ -260,7 +285,7 @@ local function doDive(player: Player, hrp: BasePart, hum: Humanoid, action: any)
 			if not (b and h) then
 				return
 			end
-			if (b.Position - h.Position).Magnitude < A.KeeperReach * 0.55 then
+			if (b.Position - h.Position).Magnitude < Config.Curves.KeeperReach(stat(player, "DIV")) * 0.55 then
 				local away = b.Position - goal
 				away = Vector3.new(away.X, 0, away.Z)
 				if away.Magnitude < 0.1 then

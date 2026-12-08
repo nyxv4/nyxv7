@@ -198,4 +198,83 @@ Config.Diamonds.DuelWin = 15
 Config.Diamonds.DuelLoss = 5
 Config.Diamonds.PenaltyWin = 12
 
+-- ===== Phase 2: positions, stats, overall =====
+
+Config.OutfieldStats = { "PAC", "SHO", "PAS", "DRI", "DEF", "PHY" }
+Config.KeeperStats = { "DIV", "HAN", "KIC", "REF", "SPD", "POS" }
+Config.MaxStat = 99
+Config.MaxOVR = 99
+
+-- Positions in display order. base = starting stats, ovr = OVR weights
+-- (must sum to 1.0), keeper = uses the keeper stat set.
+Config.Positions = {
+	GK  = { keeper = true,  base = { DIV = 64, HAN = 58, KIC = 55, REF = 66, SPD = 45, POS = 62 },
+		ovr = { DIV = 0.24, REF = 0.24, HAN = 0.20, KIC = 0.10, SPD = 0.08, POS = 0.14 } },
+	SW  = { base = { PAC = 50, SHO = 42, PAS = 62, DRI = 50, DEF = 72, PHY = 66 },
+		ovr = { DEF = 0.28, PHY = 0.20, PAS = 0.18, PAC = 0.12, DRI = 0.12, SHO = 0.10 } },
+	CB  = { base = { PAC = 58, SHO = 40, PAS = 55, DRI = 48, DEF = 70, PHY = 66 },
+		ovr = { DEF = 0.28, PHY = 0.20, PAS = 0.18, PAC = 0.12, DRI = 0.12, SHO = 0.10 } },
+	RB  = { base = { PAC = 68, SHO = 45, PAS = 58, DRI = 55, DEF = 63, PHY = 58 },
+		ovr = { DEF = 0.24, PAC = 0.22, PAS = 0.16, DRI = 0.14, PHY = 0.14, SHO = 0.10 } },
+	LB  = { base = { PAC = 68, SHO = 45, PAS = 58, DRI = 55, DEF = 63, PHY = 58 },
+		ovr = { DEF = 0.24, PAC = 0.22, PAS = 0.16, DRI = 0.14, PHY = 0.14, SHO = 0.10 } },
+	RWB = { base = { PAC = 72, SHO = 50, PAS = 60, DRI = 62, DEF = 58, PHY = 56 },
+		ovr = { DEF = 0.24, PAC = 0.22, PAS = 0.16, DRI = 0.14, PHY = 0.14, SHO = 0.10 } },
+	LWB = { base = { PAC = 72, SHO = 50, PAS = 60, DRI = 62, DEF = 58, PHY = 56 },
+		ovr = { DEF = 0.24, PAC = 0.22, PAS = 0.16, DRI = 0.14, PHY = 0.14, SHO = 0.10 } },
+	CDM = { base = { PAC = 55, SHO = 48, PAS = 66, DRI = 58, DEF = 68, PHY = 62 },
+		ovr = { PAS = 0.24, DEF = 0.24, DRI = 0.16, PHY = 0.16, PAC = 0.12, SHO = 0.08 } },
+	CM  = { base = { PAC = 58, SHO = 55, PAS = 68, DRI = 62, DEF = 55, PHY = 58 },
+		ovr = { PAS = 0.30, DRI = 0.20, PAC = 0.14, DEF = 0.14, PHY = 0.12, SHO = 0.10 } },
+	CAM = { base = { PAC = 62, SHO = 60, PAS = 68, DRI = 66, DEF = 38, PHY = 48 },
+		ovr = { PAS = 0.30, DRI = 0.22, SHO = 0.20, PAC = 0.14, DEF = 0.07, PHY = 0.07 } },
+	RM  = { base = { PAC = 72, SHO = 56, PAS = 62, DRI = 68, DEF = 38, PHY = 50 },
+		ovr = { PAC = 0.24, DRI = 0.24, PAS = 0.20, SHO = 0.14, DEF = 0.08, PHY = 0.10 } },
+	LM  = { base = { PAC = 72, SHO = 56, PAS = 62, DRI = 68, DEF = 38, PHY = 50 },
+		ovr = { PAC = 0.24, DRI = 0.24, PAS = 0.20, SHO = 0.14, DEF = 0.08, PHY = 0.10 } },
+	RW  = { base = { PAC = 74, SHO = 60, PAS = 56, DRI = 70, DEF = 30, PHY = 48 },
+		ovr = { PAC = 0.24, DRI = 0.26, SHO = 0.20, PAS = 0.14, DEF = 0.06, PHY = 0.10 } },
+	LW  = { base = { PAC = 74, SHO = 60, PAS = 56, DRI = 70, DEF = 30, PHY = 48 },
+		ovr = { PAC = 0.24, DRI = 0.26, SHO = 0.20, PAS = 0.14, DEF = 0.06, PHY = 0.10 } },
+	CF  = { base = { PAC = 68, SHO = 68, PAS = 56, DRI = 64, DEF = 38, PHY = 62 },
+		ovr = { SHO = 0.28, PAC = 0.20, DRI = 0.18, PHY = 0.14, PAS = 0.12, DEF = 0.08 } },
+	ST  = { base = { PAC = 70, SHO = 68, PAS = 50, DRI = 62, DEF = 32, PHY = 60 },
+		ovr = { SHO = 0.32, PAC = 0.22, DRI = 0.16, PHY = 0.14, PAS = 0.10, DEF = 0.06 } },
+}
+
+Config.PositionOrder = { "GK", "SW", "CB", "RB", "LB", "RWB", "LWB", "CDM", "CM", "CAM", "RM", "LM", "RW", "LW", "CF", "ST" }
+
+-- OVR-up rules: +1 OVR per up, 1-6 stats rise 1-2 points each.
+-- Stat-count odds skew low; "all six" is rare.
+Config.Ovr = {
+	StatCounts = { { n = 1, w = 30 }, { n = 2, w = 30 }, { n = 3, w = 20 }, { n = 4, w = 12 }, { n = 5, w = 6 }, { n = 6, w = 2 } },
+	PlusTwoChance = 0.3,
+	WinMilestones = { 1, 3, 5, 8, 12, 16, 20, 25, 30, 40, 50, 65, 80, 100, 125, 150, 200, 250, 300, 400 },
+}
+
+-- One place for every stat -> gameplay curve. A 60-rated player stays
+-- playable; a 99 feels meaningfully better but not unfair.
+Config.Curves = {
+	RunSpeed = function(pac) return 11 + pac * 0.055 end,      -- 60->14.3  99->16.4
+	SprintSpeed = function(pac) return 15 + pac * 0.14 end,    -- 60->23.4  99->28.9
+	ShotPowerMult = function(sho) return 0.82 + sho * 0.0028 end, -- 60->0.99 99->1.10
+	ShotSpread = function(sho) return 0.16 * (99 - sho) / 39 end, -- radians, 60->0.16 99->0
+	PassLead = function(pas) return 0.75 + pas * 0.005 end,    -- 60->1.05  99->1.25
+	PassPowerMult = function(pas) return 0.85 + pas * 0.0025 end, -- 60->1.00 99->1.10
+	PassSpread = function(pas) return 0.12 * (99 - pas) / 39 end, -- radians
+	TouchAhead = function(dri) return 2.6 + dri * 0.013 end,   -- 60->3.4   99->3.9
+	ControlBonus = function(dri) return dri * 0.02 end,        -- extra control radius
+	SkillSuccess = function(dri) return 0.45 + dri * 0.0045 end, -- 60->0.72 99->0.9
+	TackleRange = function(def) return 5 + def * 0.04 end,     -- 60->7.4   99->9.0
+	SlideRange = function(def) return 7 + def * 0.05 end,      -- 60->10    99->12
+	InterceptWindow = function(def) return 0.1 + def * 0.002 end,
+	MaxStamina = function(phy) return 55 + phy * 0.45 end,     -- 60->82    99->99.6
+	StaminaDrain = function(phy) return 16 - phy * 0.06 end,   -- per second sprinting
+	StaminaRegen = function(phy) return 7 + phy * 0.05 end,    -- per second idle
+	ShieldResist = function(phy) return 0.3 + phy * 0.004 end, -- tackle resist chance
+	ShoulderForce = function(phy) return 0.7 + phy * 0.006 end,
+	KeeperReach = function(div) return 8 + div * 0.055 end,    -- 60->11.3  99->13.4
+	KeeperReact = function(ref) return math.max(0.1, 0.45 - ref * 0.0028) end,
+}
+
 return Config

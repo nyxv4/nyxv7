@@ -10,6 +10,7 @@ local BallService = require(script.Parent.BallService)
 local AIService = require(script.Parent.AIService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
+local StatsService = require(script.Parent.StatsService)
 
 local DuelService = {}
 
@@ -110,6 +111,9 @@ local function endDuel()
 		ProgressionService.AddXP(player, Config.XP.MatchParticipation + (won and Config.XP.DuelWin or Config.XP.DuelLoss))
 		ProgressionService.AddDiamonds(player, won and Config.Diamonds.DuelWin or Config.Diamonds.DuelLoss)
 		ProgressionService.RefreshLeaderstats(player)
+		if won then
+			StatsService.CheckWinMilestone(player)
+		end
 		Remotes.Get("Notify"):FireClient(player, won and ("You beat " .. opponentName .. "!") or ("You lost to " .. opponentName))
 	end
 	award(d.A, d.ScoreA > d.ScoreB, d.NameB)

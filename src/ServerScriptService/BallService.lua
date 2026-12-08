@@ -21,6 +21,7 @@ local loopConn: RBXScriptConnection? = nil
 type Contestant = { pos: Vector3, team: string, userId: number }
 local contestantSource: (() -> { Contestant })? = nil
 local teamProvider: ((player: Player) -> string)? = nil
+local statsProvider: ((player: Player, stat: string) -> number?)? = nil
 
 function BallService.SetContestantSource(fn: () -> { Contestant })
 	contestantSource = fn
@@ -29,6 +30,18 @@ end
 -- Active modes register their own team mapping (duel A/B sides, match, etc.).
 function BallService.SetTeamProvider(fn: ((player: Player) -> string)?)
 	teamProvider = fn
+end
+
+-- Stat lookups for dribble feel (DRI drives touch distance/control radius).
+function BallService.SetStatsProvider(fn: ((player: Player, stat: string) -> number?)?)
+	statsProvider = fn
+end
+
+local function statOf(player: Player, name: string): number
+	if statsProvider then
+		return statsProvider(player, name) or 60
+	end
+	return 60
 end
 
 local function playerTeam(player: Player): string
@@ -80,10 +93,18 @@ local function scanPossession(b: BasePart)
 		return
 	end
 	local best: Contestant? = nil
-	local bestDist = Config.Dribble.ControlRadius
+	local bestDist = math.huge
 	for _, c in contestants() do
+		-- Higher DRI = a wider first-touch catchment.
+		local radius = Config.Dribble.ControlRadius
+		if c.userId ~= 0 then
+			local pl = Players:GetPlayerByUserId(c.userId)
+			if pl then
+				radius += Config.Curves.ControlBonus(statOf(pl, "DRI"))
+			end
+		end
 		local d = (c.pos - bp).Magnitude
-		if d < bestDist then
+		if d < radius and d < bestDist then
 			bestDist = d
 			best = c
 		end
@@ -138,7 +159,12 @@ local function dribbleStep(b: BasePart, dt: number)
 		if touchClock >= interval then
 			touchClock = 0
 			local dir = moveVel.Unit
-			b.AssemblyLinearVelocity = dir * (speed * Config.Dribble.TouchBoost)
+			-- Aim the touch at a point ahead of the runner: better DRI touches
+			-- the ball further, buying space at speed.
+			local ahead = hrp.Position + dir * Config.Curves.TouchAhead(statOf(pl, "DRI"))
+			local to = Vector3.new(ahead.X - bp.X, 0, ahead.Z - bp.Z)
+			local push = math.max(to.Magnitude / interval * 0.9, speed * Config.Dribble.TouchBoost)
+			b.AssemblyLinearVelocity = to.Magnitude < 0.1 and dir * push or to.Unit * push
 			b.AssemblyAngularVelocity = Vector3.new(dir.Z, 0, -dir.X) * speed * 0.4
 		end
 	else

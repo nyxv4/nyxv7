@@ -13,6 +13,7 @@ local AIService = require(script.Parent.AIService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local ActionService = require(script.Parent.ActionService)
+local StatsService = require(script.Parent.StatsService)
 
 local MatchService = {}
 
@@ -105,6 +106,9 @@ local function endMatch()
 		ProgressionService.AddXP(player, (m.PlayerGoals or 0) * Config.XP.Goal)
 		ProgressionService.AddDiamonds(player, result == "win" and Config.Diamonds.MatchWin or result == "loss" and Config.Diamonds.MatchLoss or Config.Diamonds.MatchDraw)
 		ProgressionService.RefreshLeaderstats(player)
+		if result == "win" then
+			StatsService.CheckWinMilestone(player)
+		end
 
 		notifyAll(player.Name .. " finished the match " .. m.Home .. "-" .. m.Away .. " (" .. result .. ")")
 

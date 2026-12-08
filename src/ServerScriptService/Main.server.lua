@@ -16,6 +16,7 @@ local MatchmakingService = require(ServerScriptService.MatchmakingService)
 local PenaltyService = require(ServerScriptService.PenaltyService)
 local AIService = require(ServerScriptService.AIService)
 local ActionService = require(ServerScriptService.ActionService)
+local StatsService = require(ServerScriptService.StatsService)
 
 -- Build the pitch once so it exists even outside matches.
 local pitch = StadiumService.Build()
@@ -38,12 +39,15 @@ BallService.SetTeamProvider(function(player)
 	end
 	return "Home"
 end)
+BallService.SetStatsProvider(StatsService.Stat)
 
 PlayerDataService.Init()
+StatsService.Init()
 
 local function onPlayerAdded(player)
 	task.spawn(function()
 		PlayerDataService.Load(player)
+		StatsService.InitPlayer(player)
 	end)
 end
 
@@ -151,6 +155,12 @@ Remotes.Get("SetKeybinds").OnServerEvent:Connect(function(player, binds)
 		end
 	end
 	data.Keybinds = clean
+end)
+
+Remotes.Get("SetPosition").OnServerEvent:Connect(function(player, pos)
+	if typeof(pos) == "string" then
+		StatsService.SetPosition(player, pos)
+	end
 end)
 
 Players.PlayerRemoving:Connect(function(player)

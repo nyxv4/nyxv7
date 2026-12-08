@@ -22,6 +22,9 @@ Remotes.Definitions = {
 	-- Phase 1: unified gameplay input + saved keybinds
 	Action = { Class = "RemoteEvent" },
 	SetKeybinds = { Class = "RemoteEvent" },
+	-- Phase 2: rating card reveal + position choice
+	CardReveal = { Class = "RemoteEvent" },
+	SetPosition = { Class = "RemoteEvent" },
 }
 
 local folder
