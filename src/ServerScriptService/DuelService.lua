@@ -11,6 +11,7 @@ local AIService = require(script.Parent.AIService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local StatsService = require(script.Parent.StatsService)
+local QuestService = require(script.Parent.QuestService)
 
 local DuelService = {}
 
@@ -113,6 +114,10 @@ local function endDuel()
 		ProgressionService.RefreshLeaderstats(player)
 		if won then
 			StatsService.CheckWinMilestone(player)
+		end
+		QuestService.Progress(player, "play", 1)
+		if won then
+			QuestService.Progress(player, "win", 1)
 		end
 		Remotes.Get("Notify"):FireClient(player, won and ("You beat " .. opponentName .. "!") or ("You lost to " .. opponentName))
 	end

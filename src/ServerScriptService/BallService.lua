@@ -232,7 +232,29 @@ local function update(dt: number)
 		scanPossession(b)
 	end
 
+	-- Replay buffer: keep ~4s of ball positions for goal replays.
+	replayClock += dt
+	if replayClock >= 0.1 then
+		replayClock = 0
+		table.insert(replayBuffer, b.Position)
+		if #replayBuffer > 40 then
+			table.remove(replayBuffer, 1)
+		end
+	end
+
 	dribbleStep(b, dt)
+end
+
+local replayClock = 0
+local replayBuffer: { Vector3 } = {}
+
+-- Last ~4s of ball positions (10 Hz), for client goal replays.
+function BallService.ReplayBuffer(): { Vector3 }
+	return table.clone(replayBuffer)
+end
+
+function BallService.ClearReplay()
+	table.clear(replayBuffer)
 end
 
 function BallService.Init(parent: Instance): BasePart

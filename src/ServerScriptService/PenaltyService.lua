@@ -13,6 +13,7 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local StatsService = require(script.Parent.StatsService)
 local SkillService = require(script.Parent.SkillService)
+local QuestService = require(script.Parent.QuestService)
 
 local PenaltyService = {}
 
@@ -181,6 +182,10 @@ finish = function()
 	ProgressionService.RefreshLeaderstats(s.Player)
 	if won then
 		StatsService.CheckWinMilestone(s.Player)
+	end
+	QuestService.Progress(s.Player, "play", 1)
+	if won then
+		QuestService.Progress(s.Player, "win", 1)
 	end
 	Remotes.Get("PenaltyState"):FireClient(s.Player, { Active = false, You = s.You, CPU = s.CPU, Won = won })
 	Remotes.Get("Notify"):FireClient(s.Player, won and ("Shootout won " .. s.You .. "-" .. s.CPU) or ("Shootout lost " .. s.You .. "-" .. s.CPU))

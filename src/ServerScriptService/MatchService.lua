@@ -14,6 +14,7 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local ActionService = require(script.Parent.ActionService)
 local StatsService = require(script.Parent.StatsService)
+local QuestService = require(script.Parent.QuestService)
 
 local MatchService = {}
 
@@ -85,6 +86,8 @@ local function endMatch()
 		Away = m.Away,
 		TimeLeft = 0,
 		Half = m.Half,
+		Motm = (m.PlayerGoals or 0) > 0 and (player.Name .. " (" .. m.PlayerGoals .. ")") or "—",
+		Scorer = m.Scorer or "",
 	})
 
 	local player = m.Player
@@ -111,6 +114,11 @@ local function endMatch()
 			StatsService.CheckWinMilestone(player)
 		end
 		StatsService.LogResult(player, m.Diff or "Medium", result == "win")
+		QuestService.Progress(player, "play", 1)
+		QuestService.Progress(player, "goals", m.PlayerGoals or 0)
+		if result == "win" then
+			QuestService.Progress(player, "win", 1)
+		end
 
 		notifyAll(player.Name .. " finished the match " .. m.Home .. "-" .. m.Away .. " (" .. result .. ")")
 
@@ -163,6 +171,8 @@ function MatchService.OnGoal(team)
 	match.Phase = "GoalPause"
 	match.PhaseTimer = P.GoalPause
 	notifyAll("GOAL! " .. match.Home .. " - " .. match.Away)
+	-- Send the last few seconds of ball travel for the client replay.
+	Remotes.Get("GoalReplay"):FireAllClients(BallService.ReplayBuffer())
 	broadcastState()
 end
 

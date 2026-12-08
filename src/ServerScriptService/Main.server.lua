@@ -22,6 +22,8 @@ local TrainingService = require(ServerScriptService.TrainingService)
 local SkillService = require(ServerScriptService.SkillService)
 local BattlePassService = require(ServerScriptService.BattlePassService)
 local ShopService = require(ServerScriptService.ShopService)
+local QuestService = require(ServerScriptService.QuestService)
+local PrivateMatchService = require(ServerScriptService.PrivateMatchService)
 
 local function modeBusy()
 	return MatchService.GetActiveMatch() ~= nil
@@ -49,6 +51,10 @@ end)
 BallService.SetTeamProvider(function(player)
 	if DuelService.IsActive() then
 		return DuelService.TeamOf(player)
+	end
+	local privateTeam = PrivateMatchService.TeamOf(player)
+	if privateTeam then
+		return privateTeam
 	end
 	return "Home"
 end)
@@ -212,6 +218,47 @@ end
 Remotes.Get("ClaimBPReward").OnServerInvoke = function(player, level, track)
 	return BattlePassService.Claim(player, tonumber(level), tostring(track))
 end
+
+-- ===== Phase 6: quests + private matches =====
+Remotes.Get("ClaimQuest").OnServerInvoke = function(player, id)
+	return QuestService.Claim(player, tostring(id))
+end
+Remotes.Get("QuestState").OnServerInvoke = function(player)
+	return QuestService.State(player)
+end
+Remotes.Get("CreatePrivate").OnServerInvoke = function(player)
+	if modeBusy() then
+		return { ok = false, reason = "A match is already running" }
+	end
+	return PrivateMatchService.Create(player)
+end
+Remotes.Get("JoinPrivate").OnServerInvoke = function(player, code)
+	if modeBusy() then
+		return { ok = false, reason = "A match is already running" }
+	end
+	return PrivateMatchService.Join(player, code)
+end
+
+-- AFK handling: players idle > 3 minutes are pulled out of active modes and
+-- flagged so the UI/scoreboard can mark them.
+task.spawn(function()
+	while true do
+		task.wait(30)
+		for _, player in Players:GetPlayers() do
+			local idle = os.clock() - ActionService.LastActivity(player)
+			if idle > 180 then
+				player:SetAttribute("AFK", true)
+				MatchService.PlayerLeave(player)
+				ArenaMatchService.PlayerLeave(player)
+				TrainingService.Stop(player)
+				DuelService.PlayerLeave(player)
+				PrivateMatchService.Leave(player)
+			else
+				player:SetAttribute("AFK", false)
+			end
+		end
+	end
+end)
 
 Players.PlayerRemoving:Connect(function(player)
 	MatchService.PlayerLeave(player)

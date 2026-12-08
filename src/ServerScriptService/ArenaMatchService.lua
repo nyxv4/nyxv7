@@ -14,6 +14,7 @@ local AIService = require(script.Parent.AIService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local StatsService = require(script.Parent.StatsService)
+local QuestService = require(script.Parent.QuestService)
 
 local ArenaMatchService = {}
 
@@ -165,6 +166,11 @@ local function endMatch()
 			StatsService.CheckWinMilestone(player)
 		end
 		StatsService.LogResult(player, m.Diff, won)
+		QuestService.Progress(player, "play", 1)
+		QuestService.Progress(player, "goals", m.PlayerGoals or 0)
+		if won then
+			QuestService.Progress(player, "win", 1)
+		end
 
 		notifyAll(`{player.Name} finished {m.Mode} {m.Home}-{m.Away} ({won and "win" or draw and "draw" or "loss"})`)
 

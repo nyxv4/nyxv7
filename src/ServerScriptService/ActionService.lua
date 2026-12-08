@@ -420,6 +420,11 @@ function ActionService.Handle(player: Player, action: any)
 	end
 end
 
+-- For AFK detection: time of the player's last accepted action (os.clock).
+function ActionService.LastActivity(player: Player): number
+	return lastAny[player] or os.clock()
+end
+
 Players.PlayerRemoving:Connect(function(player)
 	cooldowns[player] = nil
 	lastAny[player] = nil

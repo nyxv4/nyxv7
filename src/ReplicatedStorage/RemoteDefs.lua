@@ -32,6 +32,12 @@ Remotes.Definitions = {
 	EquipSkills = { Class = "RemoteFunction" },
 	-- Phase 5: battle pass claims
 	ClaimBPReward = { Class = "RemoteFunction" },
+	-- Phase 6: quests, replays, private matches
+	ClaimQuest = { Class = "RemoteFunction" },
+	GoalReplay = { Class = "RemoteEvent" },
+	CreatePrivate = { Class = "RemoteFunction" },
+	JoinPrivate = { Class = "RemoteFunction" },
+	QuestState = { Class = "RemoteFunction" },
 }
 
 local folder

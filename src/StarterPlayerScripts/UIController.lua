@@ -1,6 +1,7 @@
 -- All game UI, built in code so it syncs through Rojo without .rbxm files.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 local PlayerGui = player:WaitForChild("PlayerGui")
@@ -279,6 +280,7 @@ local function buildMenu()
 		{ "SKILLS", "" },
 		{ "BATTLE PASS", "" },
 		{ "SHOP", "" },
+		{ "QUESTS", "" },
 		{ "SETTINGS", "" },
 	}
 	local y = 290
@@ -302,6 +304,9 @@ local function buildMenu()
 			elseif def[1] == "SHOP" then
 				if refs.renderShop then refs.renderShop() end
 				showScreen("Shop")
+			elseif def[1] == "QUESTS" then
+				if refs.renderQuests then refs.renderQuests() end
+				showScreen("Quests")
 			elseif def[1] == "SETTINGS" then
 				showScreen("Settings")
 			else
@@ -455,6 +460,54 @@ local function buildModes()
 			end)
 		end)
 	end
+
+	-- Private match corner: create a code or join one.
+	local priv = inst("Frame", {
+		Size = UDim2.new(0, 300, 0, 120), Position = UDim2.new(1, -340, 0, 20),
+		BackgroundColor3 = C.Panel,
+	}, f)
+	corner(priv, 12)
+	stroke(priv, C.PanelLight)
+	label(priv, "PRIVATE MATCH", 15, C.Text, Enum.Font.GothamBold, {
+		Size = UDim2.new(1, -20, 0, 22), Position = UDim2.new(0, 10, 0, 6),
+	})
+	local codeBox = inst("TextBox", {
+		Size = UDim2.new(0, 130, 0, 34), Position = UDim2.new(0, 10, 0, 34),
+		BackgroundColor3 = C.Bg, TextColor3 = C.Text, Text = "", PlaceholderText = "CODE",
+		Font = Enum.Font.GothamBold, TextSize = 16,
+	}, priv)
+	corner(codeBox, 8)
+	local create = button(priv, "CREATE", C.Accent)
+	create.Size = UDim2.new(0, 130, 0, 30)
+	create.Position = UDim2.new(0, 10, 0, 76)
+	create.MouseButton1Click:Connect(function()
+		task.spawn(function()
+			local ok, r = pcall(function()
+				return Remotes.Get("CreatePrivate"):InvokeServer()
+			end)
+			if ok and r and r.ok then
+				codeBox.Text = r.code
+				toast("Share code " .. r.code .. " — then start an arena mode")
+			else
+				toast((r and r.reason) or "Could not create")
+			end
+		end)
+	end)
+	local join = button(priv, "JOIN", C.Blue)
+	join.Size = UDim2.new(0, 130, 0, 30)
+	join.Position = UDim2.new(0, 150, 0, 76)
+	join.MouseButton1Click:Connect(function()
+		task.spawn(function()
+			local ok, r = pcall(function()
+				return Remotes.Get("JoinPrivate"):InvokeServer(codeBox.Text)
+			end)
+			if ok and r and r.ok then
+				toast("Joined match " .. r.code)
+			else
+				toast((r and r.reason) or "Could not join")
+			end
+		end)
+	end)
 
 	local back = button(f, "BACK", C.PanelLight)
 	back.Size = UDim2.new(0, 140, 0, 44)
@@ -946,6 +999,88 @@ local function buildShop()
 	end)
 end
 
+local function buildQuests()
+	local f = inst("Frame", {
+		Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = C.Bg, Visible = false,
+	}, gui)
+	refs.screens.Quests = f
+
+	label(f, "QUESTS", 32, C.Text, Enum.Font.GothamBlack, {
+		Size = UDim2.new(1, 0, 0, 50), Position = UDim2.new(0, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center,
+	})
+
+	local list = inst("ScrollingFrame", {
+		Size = UDim2.new(0, 560, 1, -170), Position = UDim2.new(0.5, 0, 0, 88),
+		AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1,
+		BorderSizePixel = 0, ScrollBarThickness = 6,
+		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, f)
+	inst("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center }, list)
+
+	local function section(title)
+		label(list, title, 18, C.Gold, Enum.Font.GothamBlack, {
+			Size = UDim2.new(1, 0, 0, 30),
+		})
+	end
+
+	local function render()
+		for _, child in list:GetChildren() do
+			if child:IsA("Frame") or child:IsA("TextLabel") then
+				child:Destroy()
+			end
+		end
+		task.spawn(function()
+			local ok, state = pcall(function()
+				return Remotes.Get("QuestState"):InvokeServer()
+			end)
+			if not (ok and state) then
+				return
+			end
+			for _, group in ipairs({ { "DAILY", state.Daily }, { "WEEKLY", state.Weekly } }) do
+				section(group[1])
+				for _, q in ipairs(group[2] or {}) do
+					local row = inst("Frame", { Size = UDim2.new(1, 0, 0, 50), BackgroundColor3 = C.Panel }, list)
+					corner(row, 8)
+					label(row, q.label .. "   " .. q.cur .. "/" .. q.goal, 15, C.Text, Enum.Font.Gotham, {
+						Size = UDim2.new(1, -130, 0, 24), Position = UDim2.new(0, 14, 0, 13),
+					})
+					local done = q.cur >= q.goal
+					local b = button(row, q.claimed and "CLAIMED" or (done and "CLAIM" or "IN PROGRESS"),
+						q.claimed and C.PanelLight or done and C.Accent or C.PanelLight)
+					b.Size = UDim2.new(0, 110, 0, 30)
+					b.Position = UDim2.new(1, -122, 0, 10)
+					b.TextSize = 12
+					if q.claimed or not done then
+						b.Active = false
+					else
+						b.MouseButton1Click:Connect(function()
+							task.spawn(function()
+								local ok2, r = pcall(function()
+									return Remotes.Get("ClaimQuest"):InvokeServer(q.id)
+								end)
+								if ok2 and r and r.ok then
+									toast("+" .. r.reward .. " diamonds")
+									render()
+								else
+									toast((r and r.reason) or "Cannot claim")
+								end
+							end)
+						end)
+					end
+				end
+			end
+		end)
+	end
+	refs.renderQuests = render
+
+	local back = button(f, "BACK", C.PanelLight)
+	back.Size = UDim2.new(0, 140, 0, 44)
+	back.Position = UDim2.new(0, 40, 1, -60)
+	back.MouseButton1Click:Connect(function()
+		showScreen("Menu")
+	end)
+end
+
 local function buildSettings()
 	local f = inst("Frame", {
 		Size = UDim2.new(1, 0, 1, 0),
@@ -1051,6 +1186,40 @@ local function buildMatchHUD()
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
 
+	-- Stamina bar under the scoreboard.
+	local stamBg = inst("Frame", {
+		Size = UDim2.new(0, 300, 0, 12),
+		Position = UDim2.new(0.5, -150, 0, 112),
+		BackgroundColor3 = C.Panel,
+	}, f)
+	corner(stamBg, 6)
+	refs.stamFill = inst("Frame", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = C.Accent,
+	}, stamBg)
+	corner(refs.stamFill, 6)
+
+	-- Skill cooldown strip: one cell per equipped Dribbling slot.
+	refs.skillCells = {}
+	for i = 1, 4 do
+		local cell = inst("Frame", {
+			Size = UDim2.new(0, 72, 0, 44),
+			Position = UDim2.new(0, 20 + (i - 1) * 80, 1, -60),
+			BackgroundColor3 = C.Panel,
+		}, f)
+		corner(cell, 8)
+		local name = label(cell, "", 11, C.Text, Enum.Font.GothamBold, {
+			Size = UDim2.new(1, -8, 0, 20), Position = UDim2.new(0, 4, 0, 4), TextWrapped = true,
+		})
+		local cd = inst("Frame", {
+			Size = UDim2.new(1, 0, 0, 0), Position = UDim2.new(0, 0, 0, 0),
+			BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45,
+			ZIndex = 2,
+		}, cell)
+		corner(cd, 8)
+		refs.skillCells[i] = { Name = name, Cover = cd }
+	end
+
 	refs.matchStatus = label(f, "", 30, C.Gold, Enum.Font.GothamBlack, {
 		Size = UDim2.new(0, 600, 0, 50),
 		Position = UDim2.new(0.5, 0, 0.4, 0),
@@ -1123,6 +1292,17 @@ function UIController.Init(tutorial)
 		DisplayOrder = 10,
 	}, PlayerGui)
 
+	-- Phone/tablet scaling: shrink offset-based UI on small viewports.
+	local uiScale = inst("UIScale", { Scale = 1 }, gui)
+	local function fitViewport()
+		local v = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
+		uiScale.Scale = v and math.clamp(math.min(v.X / 1100, v.Y / 700), 0.55, 1) or 1
+	end
+	fitViewport()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitViewport)
+	end
+
 	refs.screens = {}
 
 	-- Toast (shared, on top)
@@ -1146,6 +1326,7 @@ function UIController.Init(tutorial)
 	buildSkills()
 	buildPass()
 	buildShop()
+	buildQuests()
 	buildSettings()
 	buildMatchHUD()
 
@@ -1175,6 +1356,7 @@ function UIController.Init(tutorial)
 				if refs.resultPanel then
 					refs.resultTitle.Text = "FULL TIME"
 					refs.resultScore.Text = state.Home .. " - " .. state.Away
+						.. (state.Motm and state.Motm ~= "" and ("   MOTM: " .. state.Motm) or "")
 					refs.resultPanel.Visible = true
 				end
 			else
@@ -1195,6 +1377,58 @@ function UIController.Init(tutorial)
 
 	Remotes.Get("Notify").OnClientEvent:Connect(function(text)
 		toast(text)
+	end)
+
+	-- Goal replay: ghost ball retraces the last ~4 seconds of travel.
+	Remotes.Get("GoalReplay").OnClientEvent:Connect(function(points)
+		if typeof(points) ~= "table" or #points < 2 then
+			return
+		end
+		task.delay(1.4, function()
+			local ghost = inst("Part", {
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(2.6, 2.6, 2.6),
+				Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+				Transparency = 0.35,
+				Color = Color3.fromRGB(140, 220, 255),
+				Material = Enum.Material.Neon,
+			}, workspace)
+			local tag = label(gui, "REPLAY", 20, Color3.fromRGB(140, 220, 255), Enum.Font.GothamBlack, {
+				Size = UDim2.new(0, 200, 0, 30),
+				Position = UDim2.new(0.5, -100, 0, 60),
+				TextXAlignment = Enum.TextXAlignment.Center,
+			})
+			for _, p in ipairs(points) do
+				if typeof(p) == "Vector3" then
+					ghost.Position = p
+					task.wait(0.1)
+				end
+			end
+			ghost:Destroy()
+			tag:Destroy()
+		end)
+	end)
+
+	-- HUD heartbeat: stamina fill + equipped-skill cooldown sweep.
+	local skillUsedAt = {}
+	player:GetAttributeChangedSignal("LastSkill"):Connect(function()
+		local name = player:GetAttribute("LastSkill")
+		if name and name ~= "" then
+			skillUsedAt[name] = os.clock()
+		end
+	end)
+	RunService.Heartbeat:Connect(function()
+		local max = player:GetAttribute("MaxStamina") or 100
+		local stam = math.clamp((player:GetAttribute("Stamina") or max) / max, 0, 1)
+		refs.stamFill.Size = UDim2.new(stam, 0, 1, 0)
+		refs.stamFill.BackgroundColor3 = stam < 0.25 and Color3.fromRGB(220, 60, 60) or C.Accent
+		local eq = data and data.Skills and data.Skills.Equipped and data.Skills.Equipped.Dribbling or {}
+		for i, cell in ipairs(refs.skillCells) do
+			local s = eq[i] and Skills.ById[eq[i]]
+			cell.Name.Text = s and (i .. " " .. s.name) or (i .. " —")
+			local rem = s and (s.cd - (os.clock() - (skillUsedAt[s.name] or -1e9))) or 0
+			cell.Cover.Size = UDim2.new(1, 0, s and math.clamp(rem / s.cd, 0, 1) or 0, 0)
+		end
 	end)
 
 	-- Initial routing
