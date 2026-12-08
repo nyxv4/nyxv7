@@ -7,7 +7,7 @@
 -- also earnable on the free track at higher tiers (paid ≠ strictly stronger).
 local BattlePass = {}
 
-BattlePass.MaxTier = 30
+BattlePass.MaxTier = 44
 
 local function T(lvl, free, prem)
 	return { Level = lvl, Free = free, Premium = prem }
@@ -43,6 +43,22 @@ BattlePass.Tiers = {
 	T(28, { t = "diamonds", n = 80 },                        { t = "skill", id = "Ronaldo Chop" }),
 	T(29, { t = "skill", id = "Rabona" },                    { t = "skill", id = "Okocha Flick" }),
 	T(30, { t = "ovr" },                                     { t = "cardstyle", id = "card_champion" }),
+	-- Deep tiers: every premium skill is earnable here without paying.
+	T(31, { t = "skill", id = "Hocus Pocus" },               { t = "diamonds", n = 120 }),
+	T(32, { t = "skill", id = "Knuckleball" },               { t = "celebration", id = "cel_comet" }),
+	T(33, { t = "skill", id = "Bicycle Kick" },              { t = "jersey", id = "jersey_night" }),
+	T(34, { t = "skill", id = "Scorpion Kick" },             { t = "diamonds", n = 140 }),
+	T(35, { t = "ovr" },                                     { t = "skill", id = "Sombrero Flick" }),
+	T(36, { t = "skill", id = "Rabona Pass" },               { t = "trail", id = "trail_prism" }),
+	T(37, { t = "skill", id = "Explosive Power" },           { t = "diamonds", n = 160 }),
+	T(38, { t = "skill", id = "Tornado Flick" },             { t = "cardstyle", id = "card_legend" }),
+	T(39, { t = "skill", id = "Zidane Roulette" },           { t = "celebration", id = "cel_festival" }),
+	T(40, { t = "ovr" },                                     { t = "skill", id = "Neymar Flick" }),
+	-- Remaining premium skills also claimable via these free slots:
+	T(41, { t = "skill", id = "Akka 3000" },                 nil),
+	T(42, { t = "skill", id = "Around the World" },          nil),
+	T(43, { t = "skill", id = "Ronaldinho Elastico" },       nil),
+	T(44, { t = "skill", id = "Puskás Feint" },              nil),
 }
 
 -- Cosmetics defined here live as ids only until art exists (ASSETS_NEEDED.md).
