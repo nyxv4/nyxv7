@@ -213,6 +213,25 @@ function StatsService.OvrUp(player: Player, reason: string)
 	return true
 end
 
+-- Result logging per AI difficulty so tuning targets can be checked
+-- against real matches (treated as unverified until real data exists).
+function StatsService.LogResult(player: Player, difficulty: string, won: boolean)
+	local data = PlayerDataService.Get(player)
+	if not data then
+		return
+	end
+	data.DifficultyLog = data.DifficultyLog or {}
+	local entry = data.DifficultyLog[difficulty] or { Played = 0, Won = 0 }
+	entry.Played += 1
+	if won then
+		entry.Won += 1
+	end
+	data.DifficultyLog[difficulty] = entry
+	print(string.format("[AI] %s vs %s: %s (win rate %.0f%%, n=%d)",
+		player.Name, difficulty, won and "WIN" or "LOSS",
+		entry.Won / math.max(1, entry.Played) * 100, entry.Played))
+end
+
 -- Win milestones are the gameplay source of OVR-ups until the battle pass.
 function StatsService.CheckWinMilestone(player: Player)
 	local data = PlayerDataService.Get(player)

@@ -110,6 +110,9 @@ local function fire(action: { [string]: any })
 	if penaltyActive() then
 		return
 	end
+	if ControlsController.ActionHook then
+		ControlsController.ActionHook(action.Type)
+	end
 	Remotes.Get("Action"):FireServer(action)
 end
 
@@ -388,6 +391,10 @@ end
 
 function ControlsController.GetBindings(): { [string]: string }
 	return table.clone(bindings)
+end
+
+function ControlsController.GetCameraMode(): number
+	return cameraMode
 end
 
 -- ---------- init ----------

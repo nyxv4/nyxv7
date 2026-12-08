@@ -182,10 +182,21 @@ function DuelService.Start(playerA, playerB, diffKey)
 	}
 	resetPositions()
 
+	local duelField = { cx = OX, halfL = AL, halfW = AW, goalW = GW, goalH = GH }
 	if not playerB then
+		local diff = Config.DuelDifficulty[diffKey or "Medium"] or Config.DuelDifficulty.Medium
 		AIService.Init(arena)
 		AIService.SetActive(true)
-		AIService.SpawnDuelBot("Away", diffKey or "Medium")
+		AIService.SpawnDuelBot("Away", diffKey or "Medium", duelField)
+		-- Each side gets an AI goalkeeper.
+		AIService.SpawnKeeper("Home", duelField, diff)
+		AIService.SpawnKeeper("Away", duelField, diff)
+	else
+		AIService.Init(arena)
+		AIService.SetActive(true)
+		-- PvP duel still gets an AI keeper on each line.
+		AIService.SpawnKeeper("Home", duelField, Config.DuelDifficulty.Medium)
+		AIService.SpawnKeeper("Away", duelField, Config.DuelDifficulty.Medium)
 	end
 
 	loopConn = RunService.Heartbeat:Connect(update)

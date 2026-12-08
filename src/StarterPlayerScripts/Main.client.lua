@@ -12,6 +12,7 @@ local DribbleAnimator = require(Controllers.DribbleAnimator)
 local PlayerCard = require(Controllers.PlayerCard)
 local Remotes = require(ReplicatedStorage.RemoteDefs)
 
+ControlsController.ActionHook = TutorialController.NoteAction
 ControlsController.Init()
 PenaltyController.Init()
 DribbleAnimator.Init()

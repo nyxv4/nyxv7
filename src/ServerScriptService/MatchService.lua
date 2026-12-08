@@ -39,6 +39,7 @@ local function broadcastState()
 		Away = match.Away,
 		TimeLeft = math.max(0, math.ceil(match.TimeLeft)),
 		Half = match.Half,
+		Scorer = match.Scorer or "",
 	})
 end
 
@@ -109,6 +110,7 @@ local function endMatch()
 		if result == "win" then
 			StatsService.CheckWinMilestone(player)
 		end
+		StatsService.LogResult(player, m.Diff or "Medium", result == "win")
 
 		notifyAll(player.Name .. " finished the match " .. m.Home .. "-" .. m.Away .. " (" .. result .. ")")
 
@@ -126,7 +128,7 @@ local function endMatch()
 end
 
 function MatchService.OnGoal(team)
-	if not match or match.Phase ~= "Play" then
+	if not match or (match.Phase ~= "Play" and match.Phase ~= "GoldenGoal") then
 		return
 	end
 	if team == "Home" then
@@ -140,6 +142,7 @@ function MatchService.OnGoal(team)
 	if ball and match.Player then
 		local kickerId = ball:GetAttribute("LastKickerUserId") or 0
 		if kickerId == match.Player.UserId then
+			match.Scorer = match.Player.Name
 			match.PlayerGoals = (match.PlayerGoals or 0) + 1
 			local data = PlayerDataService.Get(match.Player)
 			if data then
@@ -147,6 +150,14 @@ function MatchService.OnGoal(team)
 			end
 			ProgressionService.AddXP(match.Player, Config.XP.Goal)
 		end
+	end
+
+	if match.Phase == "GoldenGoal" then
+		notifyAll("GOLDEN GOAL! " .. match.Home .. " - " .. match.Away)
+		match.Phase = "FullTime"
+		broadcastState()
+		endMatch()
+		return
 	end
 
 	match.Phase = "GoalPause"
@@ -162,13 +173,35 @@ local function update(dt)
 	local m = match
 	local ball = BallService.GetBall()
 
-	-- Ball out of bounds -> reset to centre (simple; corner kicks come later)
+	-- Out of bounds -> restart (throw-in / corner / goal kick)
 	if ball and m.Phase == "Play" then
 		local bp = ball.Position
-		if math.abs(bp.X) > L / 2 + P.GoalDepth + 8
-			or math.abs(bp.Z) > W / 2 + 10
-			or bp.Y < -15
-		then
+		local lastTouch = ball:GetAttribute("LastKickerTeam") or ""
+		if math.abs(bp.Z) > W / 2 + 6 then
+			local x = math.clamp(bp.X, -L / 2 + 3, L / 2 - 3)
+			local z = (bp.Z > 0 and 1 or -1) * (W / 2 - 1)
+			BallService.ResetTo(Vector3.new(x, 3, z))
+			m.Phase = "Restart"
+			m.PhaseTimer = P.RestartFreeze or 1.2
+			notifyAll("THROW-IN " .. (lastTouch == "Home" and "Away" or "Home"))
+			broadcastState()
+		elseif math.abs(bp.X) > L / 2 + P.GoalDepth + 4 then
+			local behindSign = bp.X > 0 and 1 or -1
+			local defending = behindSign == -1 and "Home" or "Away" -- Home defends -X
+			if lastTouch == defending then
+				local z = (bp.Z > 0 and 1 or -1) * (W / 2 - 1)
+				BallService.ResetTo(Vector3.new(behindSign * (L / 2 - 2), 3, z))
+				m.Phase = "Restart"
+				m.PhaseTimer = P.RestartFreeze or 1.2
+				notifyAll("CORNER " .. (defending == "Home" and "Away" or "Home"))
+			else
+				BallService.ResetTo(Vector3.new(behindSign * (L / 2 - 12), 3, 0))
+				m.Phase = "Restart"
+				m.PhaseTimer = P.RestartFreeze or 1.2
+				notifyAll("GOAL KICK " .. defending)
+			end
+			broadcastState()
+		elseif bp.Y < -15 then
 			BallService.ResetTo(Vector3.new(0, 3, 0))
 		end
 	end
@@ -186,7 +219,7 @@ local function update(dt)
 			m.PhaseTimer = P.KickoffFreeze
 			broadcastState()
 		end
-	elseif m.Phase == "Kickoff" then
+	elseif m.Phase == "Kickoff" or m.Phase == "Restart" then
 		m.PhaseTimer -= dt
 		if m.PhaseTimer <= 0 then
 			m.Phase = "Play"
@@ -200,14 +233,26 @@ local function update(dt)
 			m.PhaseTimer = P.KickoffFreeze
 			broadcastState()
 		end
-	elseif m.Phase == "Play" then
+	elseif m.Phase == "Play" or m.Phase == "GoldenGoal" then
 		m.TimeLeft -= dt
 		if m.TimeLeft <= 0 then
+			if m.Phase == "GoldenGoal" then
+				-- Golden-goal window expired: draw stands.
+				m.Phase = "FullTime"
+				broadcastState()
+				endMatch()
+				return
+			end
 			if m.Half < P.Halves then
 				m.Phase = "Halftime"
 				m.PhaseTimer = P.HalftimeBreak
 				AIService.ResetPositions()
 				notifyAll("HALF TIME")
+				broadcastState()
+			elseif m.Home == m.Away then
+				m.Phase = "GoldenGoal"
+				m.TimeLeft = P.GoldenGoalCap or 120
+				notifyAll("GOLDEN GOAL — next goal wins!")
 				broadcastState()
 			else
 				m.Phase = "FullTime"
@@ -216,7 +261,6 @@ local function update(dt)
 				return
 			end
 		end
-		-- Kickoff freeze counts down inside Play? No: Kickoff is its own phase.
 	end
 end
 
@@ -240,13 +284,14 @@ StadiumService.OnGoal = function(team)
 	MatchService.OnGoal(team)
 end
 
-function MatchService.Start(player, mode)
+function MatchService.Start(player, mode, diff)
 	if match then
 		return { ok = false, reason = "A match is already in progress" }
 	end
 	if mode ~= "11v11" then
 		return { ok = false, reason = "This mode is coming in a later stage" }
 	end
+	diff = Config.AIDifficulty[diff] and diff or "Medium"
 	local char = player.Character
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	if not hrp then
@@ -262,10 +307,11 @@ function MatchService.Start(player, mode)
 	end
 
 	AIService.Init(pitchFolder())
-	AIService.SpawnAll()
+	AIService.SpawnAll(Config.AIDifficulty[diff])
 
 	match = {
 		Mode = mode,
+		Diff = diff,
 		Phase = "Kickoff",
 		PhaseTimer = P.KickoffFreeze,
 		Home = 0,
@@ -301,7 +347,8 @@ function MatchService.PlayerLeave(player)
 	else
 		match.Home += 1
 	end
-	notifyAll(player.Name .. " left the match. Away wins " .. match.Home .. "-" .. match.Away)
+	local winner = match.Home > match.Away and "Home" or "Away"
+	notifyAll(player.Name .. " left the match. " .. winner .. " wins " .. match.Home .. "-" .. match.Away)
 	endMatch()
 end
 

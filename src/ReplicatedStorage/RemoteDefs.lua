@@ -25,6 +25,9 @@ Remotes.Definitions = {
 	-- Phase 2: rating card reveal + position choice
 	CardReveal = { Class = "RemoteEvent" },
 	SetPosition = { Class = "RemoteEvent" },
+	-- Phase 3: training drills
+	Training = { Class = "RemoteFunction" },
+	TrainingAction = { Class = "RemoteEvent" },
 }
 
 local folder

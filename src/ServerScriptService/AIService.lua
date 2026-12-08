@@ -1,5 +1,7 @@
 -- AI-controlled footballers. Bots are anchored part-models moved by CFrame
 -- each frame; the ball collides with them physically.
+-- Every bot carries a `field` descriptor {cx, halfL, halfW, goalW, goalH} so
+-- the same brain works on the main pitch, the duel arena and training areas.
 local RunService = game:GetService("RunService")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,8 +20,9 @@ end
 local decisionTimer = 0
 
 local P = Config.Pitch
-local L, W = P.Length, P.Width
-local GW = P.GoalWidth
+
+-- Default field = the main pitch centred at the origin.
+local MAIN_FIELD = { cx = 0, halfL = P.Length / 2, halfW = P.Width / 2, goalW = P.GoalWidth, goalH = P.GoalHeight }
 
 -- Pitch surface top is y = 0; root part is 4.5 tall so centre sits at ~2.4.
 local GROUND_Y = 2.4
@@ -33,7 +36,7 @@ local function flatDist(a, b)
 	return Vector2.new(d.X, d.Z).Magnitude
 end
 
-local function makeBot(team, role, slot, idxWithinRole)
+local function makeBot(team, role, slot, idxWithinRole, field, diff, home)
 	local model = Instance.new("Model")
 	model.Name = team .. "_" .. role .. "_" .. slot
 
@@ -61,7 +64,7 @@ local function makeBot(team, role, slot, idxWithinRole)
 	head.TopSurface = Enum.SurfaceType.Smooth
 	head.BottomSurface = Enum.SurfaceType.Smooth
 
-	local home = Config.FormationWorld(role, idxWithinRole, team)
+	home = home or Config.FormationWorld(role, idxWithinRole, team)
 	local rootCF = CFrame.new(home + Vector3.new(0, GROUND_Y, 0))
 	root.CFrame = rootCF
 	head.CFrame = rootCF * CFrame.new(0, 2.9, 0)
@@ -95,7 +98,10 @@ local function makeBot(team, role, slot, idxWithinRole)
 		role = role,
 		slot = slot,
 		home = home,
+		field = field or MAIN_FIELD,
+		diff = diff, -- { Speed, KickCooldown, Reaction, Error } or nil
 		cooldown = 0,
+		reactUntil = 0, -- don't kick before this clock (reaction delay)
 		lunge = 0,
 		lungeDir = Vector3.zero,
 		chaser = false,
@@ -106,7 +112,7 @@ local function makeBot(team, role, slot, idxWithinRole)
 end
 
 -- team: "Home" | "Away". isHomeAttackers? Home attacks +X.
-function AIService.SpawnTeam(team)
+function AIService.SpawnTeam(team, diff)
 	local roleCounters = { GK = 0, DEF = 0, MID = 0, ATT = 0 }
 	local playerSlot = Config.PlayerSlotIndex
 
@@ -114,25 +120,50 @@ function AIService.SpawnTeam(team)
 		if not (team == "Home" and i == playerSlot) then
 			local role = Config.RoleForIndex(i)
 			roleCounters[role] += 1
-			local bot = makeBot(team, role, i, roleCounters[role])
+			local bot = makeBot(team, role, i, roleCounters[role], MAIN_FIELD, diff)
 			table.insert(bots, bot)
 		end
 	end
 end
 
-function AIService.SpawnAll()
+function AIService.SpawnAll(diff)
 	bots = {}
-	AIService.SpawnTeam("Home")
-	AIService.SpawnTeam("Away")
+	AIService.SpawnTeam("Home", diff)
+	AIService.SpawnTeam("Away", diff)
 	AIService.SetActive(true)
 end
 
-function AIService.SpawnDuelBot(team, diffKey)
+-- Small-sided squad on a custom field. roles e.g. { "GK","DEF","MID","MID","ATT" }.
+-- homes: array of {x,z} offsets in -1..1 field space (own goal = -x).
+function AIService.SpawnSquad(team, roles, homes, field, diff)
+	local side = (team == "Home") and 1 or -1
+	for i, role in ipairs(roles) do
+		local off = homes[i]
+		local home = Vector3.new(
+			field.cx + off.x * side * field.halfL,
+			0,
+			off.z * field.halfW
+		)
+		local bot = makeBot(team, role, i, i, field, diff, home)
+		table.insert(bots, bot)
+	end
+end
+
+-- A single goalkeeper on its line for a field (used by 1v1 modes).
+function AIService.SpawnKeeper(team, field, diff)
+	local side = (team == "Home") and 1 or -1
+	local home = Vector3.new(field.cx - side * (field.halfL - 4), 0, 0)
+	local bot = makeBot(team, "GK", 1, 1, field, diff, home)
+	table.insert(bots, bot)
+	return bot
+end
+
+function AIService.SpawnDuelBot(team, diffKey, field)
 	-- One field player for 1v1. Reuses the standard bot brain.
 	local diff = Config.DuelDifficulty[diffKey] or Config.DuelDifficulty.Medium
-	local bot = makeBot(team, "ATT", 1, 1)
-	bot.diff = diff
-	bot.home = Vector3.new(-20 * (team == "Home" and 1 or -1), 0, 0)
+	local f = field or { cx = 1000, halfL = Config.Duel.ArenaLength / 2, halfW = Config.Duel.ArenaWidth / 2, goalW = Config.Duel.GoalWidth, goalH = Config.Duel.GoalHeight }
+	local side = (team == "Home") and 1 or -1
+	local bot = makeBot(team, "ATT", 1, 1, f, diff, Vector3.new(f.cx - side * f.halfL * 0.5, 0, 0))
 	bot.model:PivotTo(CFrame.new(bot.home + Vector3.new(0, GROUND_Y, 0)))
 	table.insert(bots, bot)
 	return bot
@@ -192,16 +223,23 @@ local function assignChasers(ballPos)
 	end
 end
 
+-- Aim error from difficulty: radians of horizontal noise on every kick.
+local function errJitter(dir, bot)
+	local e = bot.diff and bot.diff.Error or 0.15
+	return (dir + Vector3.new((math.random() - 0.5) * 2 * e, 0, (math.random() - 0.5) * 2 * e)).Unit
+end
+
 local function decideKick(bot, ballPos, ballVel, attackDir, oppGoalX)
 	local ball = BallService.GetBall()
 	if not ball then return end
+	local f = bot.field
 	local possession = ball:GetAttribute("PossessionTeam")
 	local enemyHas = possession ~= "" and possession ~= bot.team
 
 	if enemyHas and (bot.role == "DEF" or bot.role == "MID") and math.random() < 0.6 then
 		-- Tackle: poke the ball away from our goal
 		local dir = Vector3.new(-attackDir * 0.5, 0.7, (math.random() - 0.5) * 1.4).Unit
-		BallService.Kick(dir, 52 + math.random() * 10, { Team = bot.team, IsBot = true })
+		BallService.Kick(errJitter(dir, bot), 52 + math.random() * 10, { Team = bot.team, IsBot = true })
 	elseif not enemyHas then
 		local distGoal = math.abs(oppGoalX - ballPos.X)
 		local shoot = distGoal < 55 or (bot.role == "ATT" and distGoal < 80) or math.random() < 0.2
@@ -209,11 +247,11 @@ local function decideKick(bot, ballPos, ballVel, attackDir, oppGoalX)
 		if shoot then
 			-- Aim at the corner the keeper isn't covering
 			local cornerZ = (math.random() < 0.5) and -1 or 1
-			local target = Vector3.new(oppGoalX, P.GoalHeight * 0.55, cornerZ * (GW / 2 - 3))
+			local target = Vector3.new(oppGoalX, f.goalH * 0.55, cornerZ * (f.goalW / 2 - 3))
 			local dir = (target - ballPos)
 			if dir.Magnitude < 0.1 then dir = Vector3.new(attackDir, 0.3, 0) else dir = dir.Unit end
 			local power = (bot.role == "ATT") and (72 + math.random() * 14) or (60 + math.random() * 14)
-			BallService.Kick(dir, power, { Team = bot.team, IsBot = true })
+			BallService.Kick(errJitter(dir, bot), power, { Team = bot.team, IsBot = true })
 		else
 			-- Pass to the most advanced open teammate
 			local best, bestScore = nil, -math.huge
@@ -241,10 +279,10 @@ local function decideKick(bot, ballPos, ballVel, attackDir, oppGoalX)
 			if best then
 				local dir = (best + Vector3.new(0, 1, 0) - ballPos)
 				dir = dir.Magnitude < 0.1 and Vector3.new(attackDir, 0, 0) or dir.Unit
-				BallService.Kick(dir, 46 + math.random() * 8, { Team = bot.team, IsBot = true })
+				BallService.Kick(errJitter(dir, bot), 46 + math.random() * 8, { Team = bot.team, IsBot = true })
 			else
 				-- No option: hoof it forward
-				BallService.Kick(Vector3.new(attackDir, 0.35, (math.random() - 0.5)), 62, { Team = bot.team, IsBot = true })
+				BallService.Kick(errJitter(Vector3.new(attackDir, 0.35, (math.random() - 0.5)), bot), 62, { Team = bot.team, IsBot = true })
 			end
 		end
 	end
@@ -252,22 +290,23 @@ local function decideKick(bot, ballPos, ballVel, attackDir, oppGoalX)
 end
 
 local function keeperThink(bot, ball, ballPos, ballVel, dt)
+	local f = bot.field
 	local attackDir = (bot.team == "Home") and 1 or -1
-	local myGoalX = -attackDir * (L / 2)
+	local myGoalX = f.cx - attackDir * f.halfL
 	local distToBall = flatDist(bot.root.Position, ballPos)
 
 	-- How close is the ball to my goal mouth?
 	local ballDistGoal = math.abs(ballPos.X - myGoalX)
 	local shotThreat = ballDistGoal < 30
 		and (ballVel.X * -attackDir) > 10 -- moving toward my goal
-		and math.abs(ballPos.Z) < GW
+		and math.abs(ballPos.Z) < f.goalW
 
 	local target
 	if shotThreat and distToBall < 22 then
 		-- Rush to intercept: aim where the ball will be
 		local t = math.min(distToBall / Config.Bot.KeeperDiveSpeed, 0.6)
 		target = ballPos + ballVel * t
-		target = Vector3.new(clamp(target.X, myGoalX - attackDir * 2, myGoalX + attackDir * 16), 0, clamp(target.Z, -GW / 2 + 1, GW / 2 - 1))
+		target = Vector3.new(clamp(target.X, myGoalX - attackDir * 2, myGoalX + attackDir * 16), 0, clamp(target.Z, -f.goalW / 2 + 1, f.goalW / 2 - 1))
 	elseif distToBall < 10 then
 		target = ballPos -- smother a loose ball in the box
 	else
@@ -275,7 +314,7 @@ local function keeperThink(bot, ball, ballPos, ballVel, dt)
 		target = Vector3.new(
 			myGoalX + attackDir * 4,
 			0,
-			clamp(ballPos.Z * 0.4, -GW / 2 + 2, GW / 2 - 2)
+			clamp(ballPos.Z * 0.4, -f.goalW / 2 + 2, f.goalW / 2 - 2)
 		)
 	end
 
@@ -285,11 +324,11 @@ local function keeperThink(bot, ball, ballPos, ballVel, dt)
 		if shotThreat then
 			-- parry away from goal
 			dir = Vector3.new(-attackDir * 0.4, 0.9, (math.random() - 0.5) * 1.6).Unit
-			BallService.Kick(dir, 58 + math.random() * 12, { Team = bot.team, IsBot = true })
+			BallService.Kick(errJitter(dir, bot), 58 + math.random() * 12, { Team = bot.team, IsBot = true })
 		else
 			-- distribute upfield
 			dir = Vector3.new(attackDir * 0.8, 0.5, (math.random() - 0.5)).Unit
-			BallService.Kick(dir, 55 + math.random() * 10, { Team = bot.team, IsBot = true })
+			BallService.Kick(errJitter(dir, bot), 55 + math.random() * 10, { Team = bot.team, IsBot = true })
 		end
 		bot.cooldown = Config.Bot.KickCooldown + 0.4
 	end
@@ -298,12 +337,14 @@ local function keeperThink(bot, ball, ballPos, ballVel, dt)
 end
 
 local function fieldThink(bot, ball, ballPos, ballVel, dt)
+	local f = bot.field
 	local attackDir = (bot.team == "Home") and 1 or -1
-	local oppGoalX = attackDir * (L / 2)
+	local oppGoalX = f.cx + attackDir * f.halfL
 	local distToBall = flatDist(bot.root.Position, ballPos)
 	local possession = ball:GetAttribute("PossessionTeam")
 	local teamHasBall = possession == bot.team
 	local enemyHasBall = possession ~= "" and possession ~= bot.team
+	_ = enemyHasBall
 
 	local target
 	if bot.chaser then
@@ -312,34 +353,42 @@ local function fieldThink(bot, ball, ballPos, ballVel, dt)
 		target = ballPos + ballVel * lead
 	elseif teamHasBall and (bot.role == "ATT" or bot.role == "MID") then
 		-- Push up in support
-		target = bot.home + Vector3.new(attackDir * L * 0.16, 0, (ballPos.Z - bot.home.Z) * 0.25)
-		if bot.role == "ATT" and ballPos.X * attackDir > 10 then
+		target = bot.home + Vector3.new(attackDir * f.halfL * 0.32, 0, (ballPos.Z - bot.home.Z) * 0.25)
+		if bot.role == "ATT" and (ballPos.X - f.cx) * attackDir > 10 then
 			target += Vector3.new(attackDir * 12, 0, (math.random() - 0.5) * 10)
 		end
 	else
 		-- Hold shape, shift toward the ball
 		target = bot.home + (ballPos - bot.home) * 0.22
 		-- Defenders drop deeper when ball is near their goal
-		if bot.role == "DEF" and (ballPos.X * attackDir) < -30 then
+		if bot.role == "DEF" and ((ballPos.X - f.cx) * attackDir) < -30 then
 			target += Vector3.new(-attackDir * 10, 0, 0)
 		end
 	end
 
 	target = Vector3.new(
-		clamp(target.X, -L / 2 + 4, L / 2 - 4),
+		clamp(target.X, f.cx - f.halfL + 4, f.cx + f.halfL - 4),
 		0,
-		clamp(target.Z, -W / 2 + 4, W / 2 - 4)
+		clamp(target.Z, -f.halfW + 4, f.halfW - 4)
 	)
 
-	-- Shoot / pass / tackle decisions
+	-- Shoot / pass / tackle decisions, gated by reaction delay
 	if distToBall < Config.Bot.KickRange and bot.cooldown <= 0 and ballPos.Y < 8 then
-		decideKick(bot, ballPos, ballVel, attackDir, oppGoalX)
+		if bot.reactUntil == 0 then
+			bot.reactUntil = os.clock() + (bot.diff and bot.diff.Reaction or 0.3)
+		elseif os.clock() >= bot.reactUntil then
+			bot.reactUntil = 0
+			decideKick(bot, ballPos, ballVel, attackDir, oppGoalX)
+		end
+	else
+		bot.reactUntil = 0
 	end
 
 	return target
 end
 
 local function moveBot(bot, target, dt, sprint)
+	local f = bot.field
 	local pos = bot.root.Position
 	local toTarget = Vector3.new(target.X - pos.X, 0, target.Z - pos.Z)
 	local dist = toTarget.Magnitude
@@ -368,9 +417,9 @@ local function moveBot(bot, target, dt, sprint)
 		local stepLen = math.min(speed * dt, dist)
 		local newPos = pos + dir * stepLen
 		newPos = Vector3.new(
-			clamp(newPos.X, -L / 2 + 2, L / 2 - 2),
+			clamp(newPos.X, f.cx - f.halfL + 2, f.cx + f.halfL - 2),
 			GROUND_Y,
-			clamp(newPos.Z, -W / 2 + 2, W / 2 - 2)
+			clamp(newPos.Z, -f.halfW + 2, f.halfW - 2)
 		)
 		bot.model:PivotTo(CFrame.lookAt(newPos, newPos + dir))
 	else
@@ -402,6 +451,7 @@ function AIService.Update(dt)
 
 	for _, b in ipairs(bots) do
 		b.cooldown = math.max(0, b.cooldown - dt)
+		local f = b.field
 		local distToBall = flatDist(b.root.Position, ballPos)
 		local sprint = b.chaser or (b.role == "GK" and distToBall < 20)
 
@@ -409,17 +459,27 @@ function AIService.Update(dt)
 		if b.role == "GK" then
 			-- Dive trigger
 			local attackDir = (b.team == "Home") and 1 or -1
-			local myGoalX = -attackDir * (L / 2)
+			local myGoalX = f.cx - attackDir * f.halfL
 			local ballDistGoal = math.abs(ballPos.X - myGoalX)
-			local threat = ballDistGoal < 28 and (ballVel.X * -attackDir) > 12 and math.abs(ballPos.Z) < GW + 4
+			local threat = ballDistGoal < 28 and (ballVel.X * -attackDir) > 12 and math.abs(ballPos.Z) < f.goalW + 4
 			if threat and distToBall < 24 and b.lunge <= 0 then
-				local t = math.min(distToBall / Config.Bot.KeeperDiveSpeed, 0.5)
-				local intercept = ballPos + ballVel * t
-				b.lungeDir = Vector3.new(intercept.X - b.root.Position.X, 0, intercept.Z - b.root.Position.Z)
-				if b.lungeDir.Magnitude > 0.1 then
-					b.lungeDir = b.lungeDir.Unit
-					b.lunge = 0.45
+				-- Reaction delay before the dive triggers.
+				local react = b.diff and b.diff.Reaction or 0.3
+				if b.diveAt == nil then
+					b.diveAt = os.clock() + react
 				end
+				if os.clock() >= b.diveAt then
+					b.diveAt = nil
+					local t = math.min(distToBall / Config.Bot.KeeperDiveSpeed, 0.5)
+					local intercept = ballPos + ballVel * t
+					b.lungeDir = Vector3.new(intercept.X - b.root.Position.X, 0, intercept.Z - b.root.Position.Z)
+					if b.lungeDir.Magnitude > 0.1 then
+						b.lungeDir = b.lungeDir.Unit
+						b.lunge = 0.45
+					end
+				end
+			elseif not threat then
+				b.diveAt = nil
 			end
 			target = keeperThink(b, ball, ballPos, ballVel, dt)
 		else

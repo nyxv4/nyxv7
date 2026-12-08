@@ -7,6 +7,7 @@ local PlayerGui = player:WaitForChild("PlayerGui")
 
 local Config = require(ReplicatedStorage.Config)
 local Remotes = require(ReplicatedStorage.RemoteDefs)
+local GoalCelebration = require(script.Parent.GoalCelebration)
 
 local UIController = {}
 
@@ -160,6 +161,15 @@ local function buildWelcome()
 		TextXAlignment = Enum.TextXAlignment.Center,
 })
 
+	local function afterOnboarding()
+		-- First join: pick a position after finishing or skipping the tutorial.
+		if data and data.Position == nil then
+			showScreen("Position")
+		else
+			showScreen("Menu")
+		end
+	end
+
 	local yes = button(card, "YES", C.Accent)
 	yes.Size = UDim2.new(0, 160, 0, 52)
 	yes.Position = UDim2.new(0.5, -176, 1, -80)
@@ -168,7 +178,7 @@ local function buildWelcome()
 		f.Visible = false
 		tutorialCtl.Start(function()
 			Remotes.Get("SetTutorial"):FireServer("complete")
-			showScreen("Menu")
+			afterOnboarding()
 		end)
 	end)
 
@@ -177,7 +187,7 @@ local function buildWelcome()
 	no.Position = UDim2.new(0.5, 16, 1, -80)
 	no.MouseButton1Click:Connect(function()
 		Remotes.Get("SetTutorial"):FireServer("choice", "no")
-		showScreen("Menu")
+		afterOnboarding()
 	end)
 end
 
@@ -258,7 +268,8 @@ local function buildMenu()
 	local menuDefs = {
 		{ "TRAINING", "Stage 3" },
 		{ "PLAY MATCH", "Stage 1" },
-		{ "BATTLE PASS", "Stage 4" },
+		{ "POSITION", "" },
+		{ "BATTLE PASS", "Stage 5" },
 		{ "CUSTOMIZE", "Stage 5" },
 		{ "SETTINGS", "" },
 	}
@@ -271,6 +282,10 @@ local function buildMenu()
 		b.MouseButton1Click:Connect(function()
 			if def[1] == "PLAY MATCH" then
 				showScreen("Modes")
+			elseif def[1] == "TRAINING" then
+				showScreen("Training")
+			elseif def[1] == "POSITION" then
+				showScreen("Position")
 			elseif def[1] == "SETTINGS" then
 				showScreen("Settings")
 			else
@@ -347,20 +362,34 @@ local function buildModes()
 
 	label(f, "SELECT MODE", 34, C.Text, Enum.Font.GothamBlack, {
 		Size = UDim2.new(1, 0, 0, 60),
-		Position = UDim2.new(0, 0, 0, 50),
+		Position = UDim2.new(0, 0, 0, 30),
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
 
+	-- Shared AI difficulty for team modes (duel has its own picker).
+	refs.aiDiff = "Medium"
+	local diffs = { "Easy", "Medium", "Hard" }
+	local diffBtn = button(f, "AI: MEDIUM", C.Blue)
+	diffBtn.Size = UDim2.new(0, 190, 0, 44)
+	diffBtn.Position = UDim2.new(0.5, -95, 0, 92)
+	diffBtn.MouseButton1Click:Connect(function()
+		local i = (table.find(diffs, refs.aiDiff) or 2) % #diffs + 1
+		refs.aiDiff = diffs[i]
+		diffBtn.Text = "AI: " .. string.upper(refs.aiDiff)
+	end)
+
 	local modes = {
 		{ name = "11V11 MATCH", desc = "Full football match vs AI\n2 x 90 second halves", mode = "11v11", color = C.Accent },
+		{ name = "5V5 ARENA", desc = "Small-sided arena,\nAI fills empty slots", mode = "5v5", color = Color3.fromRGB(0, 183, 255) },
+		{ name = "1V1 + GK", desc = "You vs an AI striker,\nboth sides have keepers", mode = "1v1gk", color = Color3.fromRGB(255, 62, 140) },
 		{ name = "1V1 DUEL", desc = "vs AI or find a\nreal opponent", mode = "duel", color = C.Blue },
-		{ name = "PENALTY SHOOTOUT", desc = "Taker or keeper\nbest of 5 kicks", mode = "penalty", color = C.Gold },
+		{ name = "PENALTIES", desc = "Taker or keeper\nbest of 5 kicks", mode = "penalty", color = C.Gold },
 	}
 
 	for i, m in ipairs(modes) do
 		local card = inst("Frame", {
 			Size = UDim2.new(0, 300, 0, 300),
-			Position = UDim2.new(0.5, (i - 2) * 340, 0.5, -150),
+			Position = UDim2.new(0.5, (i - 3) * 330, 0.5, -120),
 			BackgroundColor3 = C.Panel,
 		}, f)
 		corner(card, 14)
@@ -394,9 +423,10 @@ local function buildModes()
 			if m.mode == "penalty" then showScreen("Penalty") return end
 			play.Text = "ENTERING..."
 			play.Active = false
+			refs.lastMode = m.mode
 			task.spawn(function()
 				local ok, result = pcall(function()
-					return Remotes.Get("StartMatch"):InvokeServer("11v11")
+					return Remotes.Get("StartMatch"):InvokeServer(m.mode, refs.aiDiff)
 				end)
 				if ok and result and result.ok then
 					showScreen("Match")
@@ -493,6 +523,96 @@ local function buildPenaltyPanel()
 	label(card, "Taker: aim with mouse, press R to shoot.\nKeeper: A = dive left, D = dive right, W = stay.", 15, C.TextDim, Enum.Font.Gotham, {
 		Size = UDim2.new(1, -40, 0, 70), Position = UDim2.new(0, 20, 0, 220), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center,
 	})
+end
+
+local function buildTraining()
+	local f, card = panelScreen("Training", "TRAINING")
+	label(card, "Pick a drill. The ball resets when it goes out.", 15, C.TextDim, Enum.Font.Gotham, {
+		Size = UDim2.new(1, -40, 0, 40), Position = UDim2.new(0, 20, 0, 66), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	local drills = {
+		{ "FREE PLAY", "freeplay", C.Accent },
+		{ "SHOOTING TARGETS", "targets", C.Blue },
+		{ "PASSING GATES", "gates", C.Blue },
+		{ "DRIBBLE COURSE", "course", C.Blue },
+		{ "PENALTY PRACTICE", "penalty", C.Gold },
+		{ "KEEPER DRILL", "keeper", C.Gold },
+	}
+	for i, d in ipairs(drills) do
+		local b = button(card, d[1], d[3])
+		b.Size = UDim2.new(0, 200, 0, 44)
+		b.Position = UDim2.new(0.5, i % 2 == 1 and -210 or 10, 0, 100 + math.floor((i - 1) / 2) * 54)
+		b.MouseButton1Click:Connect(function()
+			b.Text = "..."
+			task.spawn(function()
+				local ok, r = pcall(function() return Remotes.Get("Training"):InvokeServer(d[2]) end)
+				if ok and r and r.ok then
+					showScreen("Match")
+					refs.matchStatus.Text = "TRAINING — " .. d[1]
+				else
+					b.Text = d[1]
+					toast((r and r.reason) or "Could not start drill")
+				end
+			end)
+		end)
+	end
+	local stop = button(card, "STOP TRAINING", Color3.fromRGB(180, 60, 60))
+	stop.Size = UDim2.new(0, 200, 0, 40)
+	stop.Position = UDim2.new(0.5, -100, 0, 278)
+	stop.MouseButton1Click:Connect(function()
+		Remotes.Get("TrainingAction"):FireServer("Stop")
+		showScreen("Menu")
+	end)
+end
+
+local function buildPosition()
+	local f = inst("Frame", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = C.Bg,
+		Visible = false,
+	}, gui)
+	refs.screens.Position = f
+
+	label(f, "PICK YOUR POSITION", 34, C.Text, Enum.Font.GothamBlack, {
+		Size = UDim2.new(1, 0, 0, 60),
+		Position = UDim2.new(0, 0, 0, 30),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	label(f, "You can change it later from the menu.", 15, C.TextDim, Enum.Font.Gotham, {
+		Size = UDim2.new(1, 0, 0, 24),
+		Position = UDim2.new(0, 0, 0, 84),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+
+	local grid = inst("Frame", {
+		Size = UDim2.new(0, 640, 0, 340),
+		Position = UDim2.new(0.5, 0, 0.5, 10),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+	}, f)
+	inst("UIGridLayout", {
+		CellSize = UDim2.new(0, 140, 0, 60),
+		CellPadding = UDim2.new(0, 12, 0, 12),
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	}, grid)
+
+	for _, pos in ipairs(Config.PositionOrder) do
+		local b = button(grid, pos, pos == "GK" and C.Gold or C.PanelLight)
+		b.TextSize = 20
+		b.MouseButton1Click:Connect(function()
+			Remotes.Get("SetPosition"):FireServer(pos)
+			toast("Position set to " .. pos)
+			UIController.Refresh()
+			showScreen("Menu")
+		end)
+	end
+
+	local back = button(f, "BACK", C.PanelLight)
+	back.Size = UDim2.new(0, 140, 0, 44)
+	back.Position = UDim2.new(0, 40, 1, -70)
+	back.MouseButton1Click:Connect(function()
+		showScreen("Menu")
+	end)
 end
 
 local function buildSettings()
@@ -615,6 +735,49 @@ local function buildMatchHUD()
 	leave.MouseButton1Click:Connect(function()
 		Remotes.Get("LeaveMatch"):FireServer()
 	end)
+
+	-- Results panel shown at full time: rematch or back to menu.
+	local res = inst("Frame", {
+		Size = UDim2.new(0, 420, 0, 230),
+		Position = UDim2.new(0.5, 0, 0.5, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = C.Panel,
+		Visible = false,
+	}, f)
+	corner(res, 14)
+	stroke(res, C.Gold, 2)
+	refs.resultPanel = res
+	refs.resultTitle = label(res, "FULL TIME", 30, C.Gold, Enum.Font.GothamBlack, {
+		Size = UDim2.new(1, 0, 0, 50),
+		Position = UDim2.new(0, 0, 0, 18),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	refs.resultScore = label(res, "0 - 0", 26, C.Text, Enum.Font.GothamBold, {
+		Size = UDim2.new(1, 0, 0, 36),
+		Position = UDim2.new(0, 0, 0, 72),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	local rematch = button(res, "REMATCH", C.Accent)
+	rematch.Size = UDim2.new(0, 160, 0, 46)
+	rematch.Position = UDim2.new(0.5, -170, 1, -64)
+	rematch.MouseButton1Click:Connect(function()
+		res.Visible = false
+		task.spawn(function()
+			local ok, r = pcall(function()
+				return Remotes.Get("StartMatch"):InvokeServer(refs.lastMode or "11v11", refs.aiDiff or "Medium")
+			end)
+			if not (ok and r and r.ok) then
+				toast((r and r.reason) or "Could not rematch")
+			end
+		end)
+	end)
+	local toMenu = button(res, "MENU", C.PanelLight)
+	toMenu.Size = UDim2.new(0, 160, 0, 46)
+	toMenu.Position = UDim2.new(0.5, 10, 1, -64)
+	toMenu.MouseButton1Click:Connect(function()
+		res.Visible = false
+		showScreen("Menu")
+	end)
 end
 
 -- ===== Public API =====
@@ -647,6 +810,8 @@ function UIController.Init(tutorial)
 	buildModes()
 	buildDuelPanel()
 	buildPenaltyPanel()
+	buildTraining()
+	buildPosition()
 	buildSettings()
 	buildMatchHUD()
 
@@ -657,14 +822,27 @@ function UIController.Init(tutorial)
 			refs.scoreAway.Text = tostring(state.Away)
 			refs.clock.Text = string.format("%d:%02d", math.floor(state.TimeLeft / 60), state.TimeLeft % 60)
 			refs.halfLabel.Text = state.Half == 1 and "1ST" or "2ND"
+			if refs.resultPanel then
+				refs.resultPanel.Visible = false
+			end
 			if state.Phase == "Kickoff" then
 				refs.matchStatus.Text = "KICK OFF!"
 			elseif state.Phase == "Halftime" then
 				refs.matchStatus.Text = "HALF TIME"
 			elseif state.Phase == "GoalPause" then
 				refs.matchStatus.Text = "GOAL!"
+				GoalCelebration.Play(state.Scorer or "", 4)
+			elseif state.Phase == "GoldenGoal" then
+				refs.matchStatus.Text = "GOLDEN GOAL"
+			elseif state.Phase == "Restart" then
+				refs.matchStatus.Text = ""
 			elseif state.Phase == "FullTime" then
 				refs.matchStatus.Text = "FULL TIME  " .. state.Home .. " - " .. state.Away
+				if refs.resultPanel then
+					refs.resultTitle.Text = "FULL TIME"
+					refs.resultScore.Text = state.Home .. " - " .. state.Away
+					refs.resultPanel.Visible = true
+				end
 			else
 				refs.matchStatus.Text = ""
 			end

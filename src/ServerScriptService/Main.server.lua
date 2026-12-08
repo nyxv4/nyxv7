@@ -17,6 +17,16 @@ local PenaltyService = require(ServerScriptService.PenaltyService)
 local AIService = require(ServerScriptService.AIService)
 local ActionService = require(ServerScriptService.ActionService)
 local StatsService = require(ServerScriptService.StatsService)
+local ArenaMatchService = require(ServerScriptService.ArenaMatchService)
+local TrainingService = require(ServerScriptService.TrainingService)
+
+local function modeBusy()
+	return MatchService.GetActiveMatch() ~= nil
+		or DuelService.IsActive()
+		or PenaltyService.IsActive()
+		or ArenaMatchService.IsActive()
+		or TrainingService.IsActive()
+end
 
 -- Build the pitch once so it exists even outside matches.
 local pitch = StadiumService.Build()
@@ -86,16 +96,28 @@ Remotes.Get("TutorialProgress").OnServerEvent:Connect(function(player, step)
 	-- Validate step numbers here when real tutorial content is added.
 end)
 
-Remotes.Get("StartMatch").OnServerInvoke = function(player, mode)
+Remotes.Get("StartMatch").OnServerInvoke = function(player, mode, diff)
 	-- One shared ball: never run two world modes at once.
-	if DuelService.IsActive() or PenaltyService.IsActive() then
+	mode = tostring(mode)
+	if ArenaMatchService.IsActive() then
 		return { ok = false, reason = "Another game mode is already in progress" }
 	end
-	return MatchService.Start(player, tostring(mode))
+	if mode == "5v5" or mode == "1v1gk" then
+		if modeBusy() then
+			return { ok = false, reason = "Another game mode is already in progress" }
+		end
+		return ArenaMatchService.Start(player, mode, tostring(diff or "Medium"))
+	end
+	if DuelService.IsActive() or PenaltyService.IsActive() or TrainingService.IsActive() then
+		return { ok = false, reason = "Another game mode is already in progress" }
+	end
+	return MatchService.Start(player, mode, tostring(diff or "Medium"))
 end
 
 Remotes.Get("LeaveMatch").OnServerEvent:Connect(function(player)
 	MatchService.PlayerLeave(player)
+	ArenaMatchService.PlayerLeave(player)
+	TrainingService.Stop(player)
 end)
 
 Remotes.Get("KickBall").OnServerEvent:Connect(function(player, direction)
@@ -104,14 +126,14 @@ end)
 
 -- ===== Stage 2 remotes =====
 Remotes.Get("StartDuelAI").OnServerInvoke = function(player, diff)
-	if MatchService.GetActiveMatch() or PenaltyService.IsActive() then
+	if modeBusy() then
 		return { ok = false, reason = "Another game mode is already in progress" }
 	end
 	return DuelService.Start(player, nil, tostring(diff))
 end
 
 Remotes.Get("RequestQueue").OnServerInvoke = function(player)
-	if MatchService.GetActiveMatch() or PenaltyService.IsActive() then
+	if modeBusy() then
 		return { ok = false, reason = "Another game mode is already in progress" }
 	end
 	return MatchmakingService.Request(player)
@@ -122,11 +144,23 @@ Remotes.Get("LeaveQueue").OnServerEvent:Connect(function(player)
 end)
 
 Remotes.Get("PenaltyStart").OnServerInvoke = function(player, role)
-	if MatchService.GetActiveMatch() then
+	if modeBusy() then
 		return { ok = false, reason = "Another game mode is already in progress" }
 	end
 	return PenaltyService.Start(player, tostring(role))
 end
+
+-- ===== Phase 3: training =====
+Remotes.Get("Training").OnServerInvoke = function(player, drill)
+	if modeBusy() then
+		return { ok = false, reason = "Another game mode is already in progress" }
+	end
+	return TrainingService.Start(player, tostring(drill))
+end
+
+Remotes.Get("TrainingAction").OnServerEvent:Connect(function(player, action)
+	TrainingService.Action(player, tostring(action))
+end)
 
 -- Keybinds: validate against the known action list and real input names,
 -- then persist with the rest of the player's data.
@@ -167,6 +201,8 @@ Players.PlayerRemoving:Connect(function(player)
 	MatchService.PlayerLeave(player)
 	DuelService.PlayerLeave(player)
 	PenaltyService.PlayerLeave(player)
+	ArenaMatchService.PlayerLeave(player)
+	TrainingService.Stop(player)
 end)
 
 print("[FootballGame] Server ready")

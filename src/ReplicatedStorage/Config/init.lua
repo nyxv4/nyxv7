@@ -46,6 +46,8 @@ Config.Pitch = {
 	KickoffFreeze = 3,
 	GoalPause = 3,
 	FullTimePause = 8,
+	RestartFreeze = 1.2,
+	GoldenGoalCap = 120, -- seconds of golden-goal overtime before a draw
 }
 
 Config.Kick = {
@@ -197,6 +199,48 @@ Config.XP.PenaltyLoss = 20
 Config.Diamonds.DuelWin = 15
 Config.Diamonds.DuelLoss = 5
 Config.Diamonds.PenaltyWin = 12
+
+-- ===== Phase 3: arena modes (5v5 / 1v1+GK), training, difficulty =====
+
+-- Open small-sided pitch (no walls so out-of-bounds restarts apply).
+Config.Arena = {
+	CenterX = 2000,
+	Length = 110,
+	Width = 70,
+	GoalWidth = 24,
+	GoalHeight = 10,
+	GoalDepth = 6,
+	MatchLength = 240,     -- one period, golden goal on a draw
+	GoldenGoalCap = 120,   -- seconds of golden-goal overtime before a draw
+	KickoffFreeze = 2,
+	GoalPause = 4,
+	RestartFreeze = 1.2,
+}
+
+-- Squad shapes for arena modes (field-space offsets, own goal = -x).
+Config.Squads = {
+	["1v1gk"] = { roles = { "ATT" }, homes = { { x = -0.4, z = 0 } } },
+	["5v5"] = {
+		roles = { "GK", "DEF", "MID", "MID", "ATT" },
+		homes = { { x = -0.9, z = 0 }, { x = -0.5, z = 0 }, { x = -0.12, z = -0.4 }, { x = -0.12, z = 0.4 }, { x = 0.35, z = 0 } },
+	},
+}
+
+-- AI difficulty targets (avg player): Easy ~90% win, Medium ~50%, Hard ~30%.
+-- Reaction: seconds before a bot acts on a new ball. Error: aim noise (rad).
+-- KeeperReach scales dive coverage. Logged per difficulty for tuning.
+Config.AIDifficulty = {
+	Easy   = { Speed = 15, KickCooldown = 1.5, Reaction = 1.0,  Error = 0.5,  KeeperReach = 0.75 },
+	Medium = { Speed = 21, KickCooldown = 0.9, Reaction = 0.55, Error = 0.22, KeeperReach = 1.0 },
+	Hard   = { Speed = 26, KickCooldown = 0.5, Reaction = 0.25, Error = 0.08, KeeperReach = 1.2 },
+}
+
+Config.Training = {
+	Drills = { "freeplay", "targets", "gates", "course", "penalty", "keeper" },
+	Targets = 4,
+	Gates = 6,
+	Course = 8,
+}
 
 -- ===== Phase 2: positions, stats, overall =====
 

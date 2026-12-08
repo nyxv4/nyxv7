@@ -1,7 +1,8 @@
--- Tutorial framework. Stages are registered here; content is added in a later stage.
--- Each stage: { Title = string, Text = string, Action = function(ctx) end (optional) }
+-- Tutorial framework + content. Each stage explains one mechanic and is
+-- cleared by actually doing it (input detected via the controls hook).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 local PlayerGui = player:WaitForChild("PlayerGui")
@@ -10,10 +11,57 @@ local Remotes = require(ReplicatedStorage.RemoteDefs)
 local TutorialController = {}
 
 local Stages = {}
+local lastAction = "" -- last action sent through the controls hook
+local lastKickAt = 0
+
+TutorialController.ActionHook = nil -- set by ControlsController
+
+local function noteAction(t: string)
+	lastAction = t
+	if t == "Shoot" or t == "Pass" or t == "Through" or t == "Lob" then
+		lastKickAt = os.clock()
+	end
+end
+
+local function charSpeed()
+	local c = player.Character
+	local h = c and c:FindFirstChild("HumanoidRootPart")
+	if h and h:IsA("BasePart") then
+		return Vector3.new(h.AssemblyLinearVelocity.X, 0, h.AssemblyLinearVelocity.Z).Magnitude
+	end
+	return 0
+end
+
+local function humSpeed()
+	local c = player.Character
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	return hum and hum.WalkSpeed or 0
+end
+
+-- Stage detection functions.
+local function moved() return charSpeed() > 4 end
+local function sprinted() return humSpeed() > 18 or lastAction == "Sprint" end
+local function kicked() return lastKickAt > 0 end
+local function skilled() return lastAction == "Skill" end
+local function tackled() return lastAction == "Tackle" or lastAction == "Slide" or lastAction == "Jockey" end
+local function dived() return lastAction == "Dive" or lastAction == "Throw" or lastAction == "GoalKick" end
 
 -- Register a tutorial stage. Call before TutorialController.Start().
 function TutorialController.RegisterStage(stage)
 	table.insert(Stages, stage)
+end
+
+-- Default curriculum: move, sprint, shoot, pass, skill, defend, keeper.
+for _, s in ipairs({
+	{ Title = "1. MOVEMENT", Text = "Move around with WASD, the left stick or the joystick.", Detect = moved },
+	{ Title = "2. SPRINTING", Text = "Hold SPRINT (Left Shift / R2 / SPRINT button) to run faster. Watch your stamina bar.", Detect = sprinted },
+	{ Title = "3. SHOOTING", Text = "Get near the ball, hold SHOOT (F / X / SHOOT) to charge, release to shoot.", Detect = kicked },
+	{ Title = "4. PASSING", Text = "Press PASS (E / Y) to pass to a teammate. R = through ball, G = lob.", Detect = kicked },
+	{ Title = "5. SKILLS", Text = "Hold a skill key (Q dribble, Z shot, X pass) then press 1-4 to perform a move.", Detect = skilled },
+	{ Title = "6. DEFENDING", Text = "Without the ball: left click to tackle, C to slide, hold V to jockey.", Detect = tackled },
+	{ Title = "7. GOALKEEPER", Text = "Inside your own box: left click dives, E throws short, F clears long.", Detect = dived },
+}) do
+	table.insert(Stages, s)
 end
 
 local gui
@@ -23,7 +71,7 @@ local bodyLabel
 local nextButton
 local current = 0
 local onDone = nil
-local emptyMode = false
+local pollConn = nil
 
 local C = {
 	Bg = Color3.fromRGB(10, 14, 20),
@@ -90,7 +138,7 @@ local function build()
 
 	nextButton = inst("TextButton", {
 		BackgroundColor3 = C.Accent,
-		Text = "NEXT",
+		Text = "SKIP STEP",
 		TextColor3 = Color3.new(1, 1, 1),
 		Font = Enum.Font.GothamBold,
 		TextSize = 18,
@@ -100,15 +148,15 @@ local function build()
 	inst("UICorner", { CornerRadius = UDim.new(0, 8) }, nextButton)
 
 	nextButton.MouseButton1Click:Connect(function()
-		if emptyMode then
-			panel.Visible = false
-			if onDone then
-				onDone()
-			end
-		else
-			TutorialController.Next()
-		end
+		TutorialController.Next()
 	end)
+end
+
+local function stopPoll()
+	if pollConn then
+		pollConn:Disconnect()
+		pollConn = nil
+	end
 end
 
 local function renderStage()
@@ -118,13 +166,24 @@ local function renderStage()
 	end
 	titleLabel.Text = stage.Title or ("Step " .. current .. " of " .. #Stages)
 	bodyLabel.Text = stage.Text or ""
-	nextButton.Text = (current >= #Stages) and "FINISH" or "NEXT"
+	nextButton.Text = (current >= #Stages) and "FINISH" or "SKIP STEP"
+	-- Interactive stages auto-advance when the player does the thing.
+	if stage.Detect then
+		stopPoll()
+		pollConn = RunService.Heartbeat:Connect(function()
+			local ok, done = pcall(stage.Detect)
+			if ok and done then
+				TutorialController.Next()
+			end
+		end)
+	end
 	if stage.Action then
 		task.spawn(stage.Action)
 	end
 end
 
 function TutorialController.Next()
+	stopPoll()
 	current += 1
 	Remotes.Get("TutorialProgress"):FireServer(current)
 	if current > #Stages then
@@ -140,18 +199,23 @@ end
 function TutorialController.Start(doneCallback)
 	build()
 	onDone = doneCallback
+	lastAction = ""
+	lastKickAt = 0
 	if #Stages == 0 then
-		-- Framework ready; content arrives later.
-		emptyMode = true
 		panel.Visible = true
 		titleLabel.Text = "TUTORIAL"
-		bodyLabel.Text = "Tutorial steps will be added here in a future update.\n\nThe tutorial system is ready — stages, explanations and demonstrations can be registered in TutorialController."
+		bodyLabel.Text = "No tutorial content."
 		nextButton.Text = "SKIP"
 	else
 		current = 1
 		panel.Visible = true
 		renderStage()
 	end
+end
+
+-- Called by ControlsController whenever an action is fired.
+function TutorialController.NoteAction(t)
+	noteAction(t)
 end
 
 return TutorialController
