@@ -20,6 +20,8 @@ local StatsService = require(ServerScriptService.StatsService)
 local ArenaMatchService = require(ServerScriptService.ArenaMatchService)
 local TrainingService = require(ServerScriptService.TrainingService)
 local SkillService = require(ServerScriptService.SkillService)
+local BattlePassService = require(ServerScriptService.BattlePassService)
+local ShopService = require(ServerScriptService.ShopService)
 
 local function modeBusy()
 	return MatchService.GetActiveMatch() ~= nil
@@ -55,6 +57,7 @@ BallService.SetStatsProvider(StatsService.Stat)
 PlayerDataService.Init()
 StatsService.Init()
 SkillService.Init()
+ShopService.Init()
 
 local function onPlayerAdded(player)
 	task.spawn(function()
@@ -203,6 +206,11 @@ end)
 -- ===== Phase 4: skills =====
 Remotes.Get("EquipSkills").OnServerInvoke = function(player, cat, ids)
 	return SkillService.Equip(player, tostring(cat), ids)
+end
+
+-- ===== Phase 5: battle pass =====
+Remotes.Get("ClaimBPReward").OnServerInvoke = function(player, level, track)
+	return BattlePassService.Claim(player, tonumber(level), tostring(track))
 end
 
 Players.PlayerRemoving:Connect(function(player)

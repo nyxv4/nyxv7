@@ -32,8 +32,23 @@ Assets.Image = {
 }
 
 -- Marketplace: product and game-pass IDs (Phase 5).
-Assets.Product = {}
+Assets.Product = {
+	PremiumPass = 0,
+}
 Assets.GamePass = {}
+
+-- One sellable product per premium skill, key "Skill_<id>". All are 0 until
+-- real Roblox product ids are filled in — an unset id means "not for sale",
+-- never an invented id. (Skills.luau is a sibling under Config/.)
+local SkillsModule = script.Parent:FindFirstChild("Skills")
+if SkillsModule then
+	local Skills = require(SkillsModule)
+	for _, s in Skills.List do
+		if s.unlock == "premium" then
+			Assets.Product["Skill_" .. s.id] = 0
+		end
+	end
+end
 
 local warned: { [string]: boolean } = {}
 

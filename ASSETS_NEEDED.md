@@ -37,8 +37,14 @@ breaks. Fill in real IDs as they are produced. Do not invent IDs.
 
 ## Marketplace (`Assets.Product`, `Assets.GamePass`)
 
-Empty for now — Phase 5 (battle pass premium track, shop products) will add
-entries here. No paid random items.
+| Key | Used for |
+| --- | --- |
+| `PremiumPass` | dev product unlocking the premium battle-pass track |
+| `Skill_<id>` | one dev product per premium skill (`Rainbow Flick`, `Knuckleball`, `Bicycle Kick`, `Scorpion Kick`, `Trivela`, `Rabona Pass`, `Explosive Power`, `Akka 3000`, `Hocus Pocus`, `Sombrero Flick`, `Panna`, `Tornado Flick`, `Around the World`, `Zidane Roulette`, `Neymar Flick`, `Ronaldinho Elastico`, `Ronaldo Chop`, `Okocha Flick`, `Puskás Feint`) |
+
+All are `0` until real product ids exist — the shop hides any product whose
+id is unset. No paid random items; every paid skill is also claimable free on
+battle-pass tiers.
 
 ## Still needed outside this file
 

@@ -79,6 +79,9 @@ function ProgressionService.GetSnapshot(player)
 		OVR = data.OVR,
 		Stats = data.Stats,
 		Skills = data.Skills,
+		PremiumPass = data.PremiumPass,
+		ClaimedBP = data.ClaimedBP,
+		Owned = data.Owned,
 	}
 end
 

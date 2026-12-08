@@ -30,6 +30,8 @@ Remotes.Definitions = {
 	TrainingAction = { Class = "RemoteEvent" },
 	-- Phase 4: skill loadout
 	EquipSkills = { Class = "RemoteFunction" },
+	-- Phase 5: battle pass claims
+	ClaimBPReward = { Class = "RemoteFunction" },
 }
 
 local folder

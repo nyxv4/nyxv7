@@ -8,6 +8,9 @@ local PlayerGui = player:WaitForChild("PlayerGui")
 local Config = require(ReplicatedStorage.Config)
 local Remotes = require(ReplicatedStorage.RemoteDefs)
 local Skills = require(ReplicatedStorage.Config:WaitForChild("Skills"))
+local Assets = require(ReplicatedStorage.Config:WaitForChild("Assets"))
+local BattlePass = require(ReplicatedStorage.Config:WaitForChild("BattlePass"))
+local MarketplaceService = game:GetService("MarketplaceService")
 local GoalCelebration = require(script.Parent.GoalCelebration)
 
 local UIController = {}
@@ -274,7 +277,8 @@ local function buildMenu()
 		{ "PLAY MATCH", "Stage 1" },
 		{ "POSITION", "" },
 		{ "SKILLS", "" },
-		{ "BATTLE PASS", "Stage 5" },
+		{ "BATTLE PASS", "" },
+		{ "SHOP", "" },
 		{ "SETTINGS", "" },
 	}
 	local y = 290
@@ -292,6 +296,12 @@ local function buildMenu()
 				showScreen("Position")
 			elseif def[1] == "SKILLS" then
 				showScreen("Skills")
+			elseif def[1] == "BATTLE PASS" then
+				if refs.renderPass then refs.renderPass() end
+				showScreen("Pass")
+			elseif def[1] == "SHOP" then
+				if refs.renderShop then refs.renderShop() end
+				showScreen("Shop")
 			elseif def[1] == "SETTINGS" then
 				showScreen("Settings")
 			else
@@ -759,6 +769,183 @@ local function buildSkills()
 	refs.renderSkills = render
 end
 
+local function rewardText(r)
+	if not r then
+		return "—"
+	end
+	if r.t == "skill" then
+		return "SKILL: " .. r.id
+	elseif r.t == "diamonds" then
+		return "DIAMONDS x" .. r.n
+	elseif r.t == "ovr" then
+		return "OVR +1"
+	end
+	return string.upper(r.t) .. ": " .. tostring(r.id)
+end
+
+local function buildPass()
+	local f = inst("Frame", {
+		Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = C.Bg, Visible = false,
+	}, gui)
+	refs.screens.Pass = f
+
+	label(f, "BATTLE PASS", 32, C.Gold, Enum.Font.GothamBlack, {
+		Size = UDim2.new(1, 0, 0, 50), Position = UDim2.new(0, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	refs.passStatus = label(f, "", 15, C.TextDim, Enum.Font.Gotham, {
+		Size = UDim2.new(1, 0, 0, 22), Position = UDim2.new(0, 0, 0, 62), TextXAlignment = Enum.TextXAlignment.Center,
+	})
+
+	local list = inst("ScrollingFrame", {
+		Size = UDim2.new(0, 700, 1, -160), Position = UDim2.new(0.5, 0, 0, 92),
+		AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1,
+		BorderSizePixel = 0, ScrollBarThickness = 6,
+		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, f)
+	inst("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center }, list)
+
+	local function render()
+		refs.passStatus.Text = ("LEVEL %d   PREMIUM: %s"):format(
+			data and data.Level or 1,
+			(data and data.PremiumPass) and "OWNED" or "not owned")
+		for _, child in list:GetChildren() do
+			if child:IsA("Frame") then
+				child:Destroy()
+			end
+		end
+		for _, tier in ipairs(BattlePass.Tiers) do
+			local unlocked = (data and data.Level or 1) >= tier.Level
+			local row = inst("Frame", {
+				Size = UDim2.new(1, 0, 0, 56), BackgroundColor3 = unlocked and C.Panel or C.PanelLight,
+			}, list)
+			corner(row, 8)
+			label(row, "Lv " .. tier.Level, 16, unlocked and C.Gold or C.TextDim, Enum.Font.GothamBlack, {
+				Size = UDim2.new(0, 60, 0, 24), Position = UDim2.new(0, 12, 0, 16),
+			})
+			for i, track in ipairs({ "free", "premium" }) do
+				local reward = track == "free" and tier.Free or tier.Premium
+				local claimed = data and data.ClaimedBP and data.ClaimedBP["t" .. tier.Level .. "_" .. track]
+				local x = 90 + (i - 1) * 310
+				label(row, (track == "premium" and "PREM  " or "FREE  ") .. rewardText(reward), 13,
+					track == "premium" and C.Gold or C.Text, Enum.Font.Gotham, {
+						Size = UDim2.new(0, 200, 0, 20), Position = UDim2.new(0, x, 0, 8),
+					})
+				if reward then
+					local b = button(row, claimed and "CLAIMED" or "CLAIM",
+						claimed and C.PanelLight or (track == "premium" and C.Gold or C.Accent))
+					b.Size = UDim2.new(0, 90, 0, 26)
+					b.Position = UDim2.new(0, x + 205, 0, 26)
+					b.TextSize = 12
+					if not claimed then
+						b.MouseButton1Click:Connect(function()
+							task.spawn(function()
+								local ok, r = pcall(function()
+									return Remotes.Get("ClaimBPReward"):InvokeServer(tier.Level, track)
+								end)
+								if ok and r and r.ok then
+									if data and data.ClaimedBP then
+										data.ClaimedBP["t" .. tier.Level .. "_" .. track] = true
+									end
+									render()
+								else
+									toast((r and r.reason) or "Cannot claim")
+								end
+							end)
+						end)
+					else
+						b.Active = false
+					end
+				end
+			end
+		end
+	end
+	refs.renderPass = render
+
+	local back = button(f, "BACK", C.PanelLight)
+	back.Size = UDim2.new(0, 140, 0, 44)
+	back.Position = UDim2.new(0, 40, 1, -60)
+	back.MouseButton1Click:Connect(function()
+		showScreen("Menu")
+	end)
+end
+
+local function buildShop()
+	local f = inst("Frame", {
+		Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = C.Bg, Visible = false,
+	}, gui)
+	refs.screens.Shop = f
+
+	label(f, "SHOP", 32, C.Text, Enum.Font.GothamBlack, {
+		Size = UDim2.new(1, 0, 0, 50), Position = UDim2.new(0, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	label(f, "Every paid skill is also earnable free on the pass.", 14, C.TextDim, Enum.Font.Gotham, {
+		Size = UDim2.new(1, 0, 0, 22), Position = UDim2.new(0, 0, 0, 62), TextXAlignment = Enum.TextXAlignment.Center,
+	})
+
+	local list = inst("ScrollingFrame", {
+		Size = UDim2.new(0, 660, 1, -180), Position = UDim2.new(0.5, 0, 0, 96),
+		AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1,
+		BorderSizePixel = 0, ScrollBarThickness = 6,
+		CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, f)
+	inst("UIGridLayout", {
+		CellSize = UDim2.new(0, 200, 0, 64), CellPadding = UDim2.new(0, 10, 0, 10),
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	}, list)
+
+	local function productButton(parent, name, productKey)
+		local id = (Assets :: any).Product[productKey] or 0
+		local b = button(parent, name, id > 0 and C.Accent or C.PanelLight)
+		b.Size = UDim2.new(0, 180, 0, 34)
+		b.Position = UDim2.new(0, 10, 0, 22)
+		b.TextSize = 13
+		if id > 0 then
+			b.MouseButton1Click:Connect(function()
+				MarketplaceService:PromptProductPurchase(player, id)
+			end)
+		else
+			b.Text = name .. " (soon)"
+			b.Active = false
+		end
+		return b
+	end
+
+	local function render()
+		for _, child in list:GetChildren() do
+			if child:IsA("Frame") then
+				child:Destroy()
+			end
+		end
+		-- Premium pass first.
+		local row = inst("Frame", { BackgroundColor3 = C.Panel }, list)
+		corner(row, 10)
+		label(row, "PREMIUM PASS", 15, C.Gold, Enum.Font.GothamBold, {
+			Size = UDim2.new(1, -20, 0, 20), Position = UDim2.new(0, 10, 0, 4),
+		})
+		productButton(row, (data and data.PremiumPass) and "OWNED" or "BUY PASS", "PremiumPass")
+
+		for _, s in ipairs(Skills.List) do
+			if s.unlock == "premium" then
+				local owned = data and data.Skills and data.Skills.Unlocked and data.Skills.Unlocked[s.id]
+				local card = inst("Frame", { BackgroundColor3 = C.Panel }, list)
+				corner(card, 10)
+				label(card, s.name, 14, C.Text, Enum.Font.GothamBold, {
+					Size = UDim2.new(1, -20, 0, 20), Position = UDim2.new(0, 10, 0, 4),
+				})
+				productButton(card, owned and "OWNED" or "BUY", "Skill_" .. s.id)
+			end
+		end
+	end
+	refs.renderShop = render
+
+	local back = button(f, "BACK", C.PanelLight)
+	back.Size = UDim2.new(0, 140, 0, 44)
+	back.Position = UDim2.new(0, 40, 1, -60)
+	back.MouseButton1Click:Connect(function()
+		showScreen("Menu")
+	end)
+end
+
 local function buildSettings()
 	local f = inst("Frame", {
 		Size = UDim2.new(1, 0, 1, 0),
@@ -957,6 +1144,8 @@ function UIController.Init(tutorial)
 	buildTraining()
 	buildPosition()
 	buildSkills()
+	buildPass()
+	buildShop()
 	buildSettings()
 	buildMatchHUD()
 
