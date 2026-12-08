@@ -35,10 +35,9 @@ end
 local function buildPenaltyBox(folder, side)
 	-- side = 1 means the box in front of the +X goal
 	local lineX = side * (L / 2)
-	local boxDepth = 18
-	local boxWidth = 52
+	local boxDepth = P.BoxDepth
+	local boxWidth = P.BoxWidth
 	local y = 0.09
-	local white = Color3.fromRGB(240, 240, 240)
 
 	-- box outline (4 lines)
 	line(Vector3.new(0.4, 0.05, boxWidth), CFrame.new(lineX - side * boxDepth, y, 0), folder)
@@ -46,12 +45,11 @@ local function buildPenaltyBox(folder, side)
 	line(Vector3.new(boxDepth, 0.05, 0.4), CFrame.new(lineX - side * boxDepth / 2, y, boxWidth / 2), folder)
 
 	-- six-yard box
-	local sixDepth = 6
-	local sixWidth = 22
+	local sixDepth = P.SixYardDepth
+	local sixWidth = P.SixYardWidth
 	line(Vector3.new(0.4, 0.05, sixWidth), CFrame.new(lineX - side * sixDepth, y + 0.001, 0), folder)
 	line(Vector3.new(sixDepth, 0.05, 0.4), CFrame.new(lineX - side * sixDepth / 2, y + 0.001, -sixWidth / 2), folder)
 	line(Vector3.new(sixDepth, 0.05, 0.4), CFrame.new(lineX - side * sixDepth / 2, y + 0.001, sixWidth / 2), folder)
-	_ = white
 end
 
 local function buildGoal(folder, side)

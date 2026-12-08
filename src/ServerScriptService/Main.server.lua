@@ -14,11 +14,30 @@ local MatchService = require(ServerScriptService.MatchService)
 local DuelService = require(ServerScriptService.DuelService)
 local MatchmakingService = require(ServerScriptService.MatchmakingService)
 local PenaltyService = require(ServerScriptService.PenaltyService)
+local AIService = require(ServerScriptService.AIService)
+local ActionService = require(ServerScriptService.ActionService)
 
 -- Build the pitch once so it exists even outside matches.
 local pitch = StadiumService.Build()
 local entities = pitch:FindFirstChild("Entities")
 BallService.Init(entities or pitch)
+ActionService.Init()
+
+-- The ball's control loop considers AI bots as contestants and asks the
+-- active mode which team each player is on.
+BallService.SetContestantSource(function()
+	local list = {}
+	for _, b in ipairs(AIService.GetBots()) do
+		table.insert(list, { pos = b.root.Position, team = b.team, userId = 0 })
+	end
+	return list
+end)
+BallService.SetTeamProvider(function(player)
+	if DuelService.IsActive() then
+		return DuelService.TeamOf(player)
+	end
+	return "Home"
+end)
 
 PlayerDataService.Init()
 
@@ -64,6 +83,10 @@ Remotes.Get("TutorialProgress").OnServerEvent:Connect(function(player, step)
 end)
 
 Remotes.Get("StartMatch").OnServerInvoke = function(player, mode)
+	-- One shared ball: never run two world modes at once.
+	if DuelService.IsActive() or PenaltyService.IsActive() then
+		return { ok = false, reason = "Another game mode is already in progress" }
+	end
 	return MatchService.Start(player, tostring(mode))
 end
 
@@ -77,10 +100,16 @@ end)
 
 -- ===== Stage 2 remotes =====
 Remotes.Get("StartDuelAI").OnServerInvoke = function(player, diff)
+	if MatchService.GetActiveMatch() or PenaltyService.IsActive() then
+		return { ok = false, reason = "Another game mode is already in progress" }
+	end
 	return DuelService.Start(player, nil, tostring(diff))
 end
 
 Remotes.Get("RequestQueue").OnServerInvoke = function(player)
+	if MatchService.GetActiveMatch() or PenaltyService.IsActive() then
+		return { ok = false, reason = "Another game mode is already in progress" }
+	end
 	return MatchmakingService.Request(player)
 end
 
@@ -89,8 +118,40 @@ Remotes.Get("LeaveQueue").OnServerEvent:Connect(function(player)
 end)
 
 Remotes.Get("PenaltyStart").OnServerInvoke = function(player, role)
+	if MatchService.GetActiveMatch() then
+		return { ok = false, reason = "Another game mode is already in progress" }
+	end
 	return PenaltyService.Start(player, tostring(role))
 end
+
+-- Keybinds: validate against the known action list and real input names,
+-- then persist with the rest of the player's data.
+local VALID_ACTIONS = {}
+for action in pairs(require(ReplicatedStorage.Config).Controls.Keyboard) do
+	VALID_ACTIONS[action] = true
+end
+local function validInputName(name)
+	if name == "MouseLeft" or name == "MouseRight" then
+		return true
+	end
+	return typeof(name) == "string" and pcall(function()
+		return Enum.KeyCode[name]
+	end)
+end
+
+Remotes.Get("SetKeybinds").OnServerEvent:Connect(function(player, binds)
+	local data = PlayerDataService.Get(player)
+	if not (data and typeof(binds) == "table") then
+		return
+	end
+	local clean = {}
+	for action, key in pairs(binds) do
+		if VALID_ACTIONS[action] and validInputName(key) then
+			clean[action] = key
+		end
+	end
+	data.Keybinds = clean
+end)
 
 Players.PlayerRemoving:Connect(function(player)
 	MatchService.PlayerLeave(player)

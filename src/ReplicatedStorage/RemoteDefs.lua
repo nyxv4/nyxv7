@@ -19,6 +19,9 @@ Remotes.Definitions = {
 	PenaltyStart = { Class = "RemoteFunction" },
 	PenaltyAction = { Class = "RemoteEvent" },
 	PenaltyState = { Class = "RemoteEvent" },
+	-- Phase 1: unified gameplay input + saved keybinds
+	Action = { Class = "RemoteEvent" },
+	SetKeybinds = { Class = "RemoteEvent" },
 }
 
 local folder

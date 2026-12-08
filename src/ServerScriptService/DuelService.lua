@@ -95,7 +95,7 @@ local function endDuel()
 	AIService.SetActive(false)
 	for _, b in ipairs(AIService.GetBots()) do b.model:Destroy() end
 	-- clear bots table without touching other matches
-	table.clear and table.clear(AIService.GetBots())
+	table.clear(AIService.GetBots())
 	BallService.ResetTo(Vector3.new(OX, 3, 0))
 
 	Remotes.Get("MatchState"):FireAllClients({ Active = true, Mode = "1v1", Phase = "FullTime", Home = d.ScoreA, Away = d.ScoreB, TimeLeft = 0, TeamA = d.NameA, TeamB = d.NameB })
@@ -190,6 +190,14 @@ function DuelService.Start(playerA, playerB, diffKey)
 end
 
 function DuelService.IsActive() return duel ~= nil end
+
+-- BallService team provider hook: A attacks +X (Home side), B attacks -X.
+function DuelService.TeamOf(player)
+	if not duel then return "Home" end
+	if player == duel.A then return "Home" end
+	if player == duel.B then return "Away" end
+	return ""
+end
 
 function DuelService.PlayerLeave(player)
 	if not duel then return end

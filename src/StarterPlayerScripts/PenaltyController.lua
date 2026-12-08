@@ -49,6 +49,8 @@ function PenaltyController.Init()
 	Remotes.Get("PenaltyState").OnClientEvent:Connect(function(s)
 		active = s.Active == true
 		role = s.Role
+		-- Suppress the normal control map while the shootout is up.
+		player:SetAttribute("PenaltyActive", active)
 		if not active then
 			score.Visible = false; prompt.Visible = false
 			return

@@ -73,6 +73,7 @@ function ProgressionService.GetSnapshot(player)
 		Diamonds = data.Diamonds,
 		TutorialChoice = data.TutorialChoice,
 		TutorialDone = data.TutorialDone,
+		Keybinds = data.Keybinds,
 		Stats = data.Stats,
 	}
 end

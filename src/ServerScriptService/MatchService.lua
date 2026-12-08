@@ -12,6 +12,7 @@ local BallService = require(script.Parent.BallService)
 local AIService = require(script.Parent.AIService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
+local ActionService = require(script.Parent.ActionService)
 
 local MatchService = {}
 
@@ -98,7 +99,6 @@ local function endMatch()
 			elseif result == "loss" then
 				data.Stats.Losses += 1
 			end
-			data.Stats.Goals += m.PlayerGoals or 0
 		end
 
 		ProgressionService.AddXP(player, Config.XP.MatchParticipation + (result == "win" and Config.XP.MatchWin or result == "loss" and Config.XP.MatchLoss or 0))
@@ -169,38 +169,7 @@ local function update(dt)
 		end
 	end
 
-	-- Possession attribution (nearest entity within range)
-	possessionTimer -= dt
-	if possessionTimer <= 0 and ball then
-		possessionTimer = 0.2
-		local bp = ball.Position
-		if bp.Y < 12 then
-			local bestTeam, bestDist, bestUserId = "", math.huge, 0
-			for _, b in ipairs(AIService.GetBots()) do
-				local d = (b.root.Position - bp).Magnitude
-				if d < bestDist then
-					bestDist = d
-					bestTeam = b.team
-					bestUserId = 0
-				end
-			end
-			if m.Player and m.Player.Character then
-				local hrp = m.Player.Character:FindFirstChild("HumanoidRootPart")
-				if hrp then
-					local d = (hrp.Position - bp).Magnitude
-					if d < bestDist then
-						bestDist = d
-						bestTeam = "Home"
-						bestUserId = m.Player.UserId
-					end
-				end
-			end
-			if bestDist < 7 then
-				ball:SetAttribute("PossessionTeam", bestTeam)
-				ball:SetAttribute("PossessionUserId", bestUserId)
-			end
-		end
-	end
+	-- Possession attribution is handled by BallService's control loop.
 
 	-- Phase timers
 	if m.Phase == "Halftime" then
@@ -247,7 +216,6 @@ local function update(dt)
 	end
 end
 
-local possessionTimer = 0
 local loopConn = nil
 
 local function ensureLoop()
@@ -314,29 +282,9 @@ function MatchService.Start(player, mode)
 	return { ok = true }
 end
 
--- Server-authoritative kick handling (also used outside matches for free kicks).
-local lastPlayerKick = {}
+-- Legacy KickBall remote: routed through the canonical validated action path.
 function MatchService.HandleKick(player, direction)
-	local ball = BallService.GetBall()
-	local char = player.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart")
-	if not (ball and hrp) then
-		return
-	end
-	if ball.Position.Y > 14 then
-		return
-	end
-	if (hrp.Position - ball.Position).Magnitude > Config.Kick.Range + 4 then
-		return
-	end
-	local now = os.clock()
-	if lastPlayerKick[player] and now - lastPlayerKick[player] < Config.Kick.Cooldown then
-		return
-	end
-	lastPlayerKick[player] = now
-
-	local team = (match and match.Player == player) and "Home" or ""
-	BallService.Kick(direction, Config.Kick.Power, { UserId = player.UserId, Team = team })
+	ActionService.Handle(player, { Type = "Shoot", Dir = direction, Charge = 1 })
 end
 
 function MatchService.PlayerLeave(player)

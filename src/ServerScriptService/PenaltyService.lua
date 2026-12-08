@@ -64,7 +64,7 @@ local function launchBall(fromPos, target, flightTime)
 	BallService.Kick(dir, P.BallSpeed, { Team = "Home" })
 end
 
-local aiShoot, resolveShot -- forward declarations (mutual recursion via timers)
+local aiShoot, resolveShot, checkEnd, finish -- forward declarations (mutual recursion via timers)
 
 local function nextRound()
 	if not shootout then return end
@@ -131,14 +131,19 @@ resolveShot = function(isPlayerShot)
 		local keeperZ = shootout.KeeperZ or 0
 		scored = math.abs(target.Z - keeperZ) > P.KeeperReach * 0.75
 	end
-	if scored then shootout.You += isPlayerShot and 1 or 0; if not isPlayerShot then shootout.CPU += 1 end
-	else shootout.CPU += isPlayerShot and 1 or 0; if not isPlayerShot then shootout.You += 1 end
+	if scored then
+		shootout.You += isPlayerShot and 1 or 0
+		if not isPlayerShot then shootout.CPU += 1 end
+	else
+		shootout.CPU += isPlayerShot and 1 or 0
+		if not isPlayerShot then shootout.You += 1 end
+	end
 	shootout.Message = scored and (isPlayerShot and "GOAL!" or "CPU SCORES") or (isPlayerShot and "SAVED!" or "YOU SAVED IT!")
 	state({})
 	checkEnd()
 end
 
-local function checkEnd()
+checkEnd = function()
 	if not shootout then return end
 	local maxR = P.Rounds
 	local you, cpu = shootout.You, shootout.CPU
@@ -159,7 +164,7 @@ local function checkEnd()
 	task.delay(2.2, nextRound)
 end
 
-local function finish()
+finish = function()
 	if not shootout then return end
 	local s = shootout
 	shootout = nil
@@ -245,6 +250,10 @@ Remotes.Get("PenaltyAction").OnServerEvent:Connect(function(player, action)
 		end
 	end
 end)
+
+function PenaltyService.IsActive()
+	return shootout ~= nil
+end
 
 function PenaltyService.PlayerLeave(player)
 	if shootout and shootout.Player == player then

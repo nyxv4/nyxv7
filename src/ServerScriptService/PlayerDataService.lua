@@ -28,6 +28,7 @@ local function defaultData()
 		ClaimedBP = {},
 		Owned = {},
 		Equipped = {},
+		Keybinds = {}, -- [actionName] = input name, overrides Config.Controls.Keyboard
 		Stats = { Goals = 0, Assists = 0, Saves = 0, Matches = 0, Wins = 0, Losses = 0 },
 	}
 end
