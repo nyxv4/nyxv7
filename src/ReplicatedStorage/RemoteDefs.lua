@@ -28,6 +28,8 @@ Remotes.Definitions = {
 	-- Phase 3: training drills
 	Training = { Class = "RemoteFunction" },
 	TrainingAction = { Class = "RemoteEvent" },
+	-- Phase 4: skill loadout
+	EquipSkills = { Class = "RemoteFunction" },
 }
 
 local folder

@@ -12,6 +12,7 @@ local DuelService = require(script.Parent.DuelService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ProgressionService = require(script.Parent.ProgressionService)
 local StatsService = require(script.Parent.StatsService)
+local SkillService = require(script.Parent.SkillService)
 
 local PenaltyService = {}
 
@@ -128,9 +129,9 @@ resolveShot = function(isPlayerShot)
 		local keeperZ = shootout.KeeperZ or 0
 		scored = math.abs(target.Z - keeperZ) > P.KeeperReach * 0.7
 	else
-		-- AI shot, player keeper dove to KeeperZ
+		-- AI shot, player keeper dove to KeeperZ; Penalty Save widens reach.
 		local keeperZ = shootout.KeeperZ or 0
-		scored = math.abs(target.Z - keeperZ) > P.KeeperReach * 0.75
+		scored = math.abs(target.Z - keeperZ) > P.KeeperReach * 0.75 * SkillService.Mod(shootout.Player, "PenaltyReach")
 	end
 	if scored then
 		shootout.You += isPlayerShot and 1 or 0

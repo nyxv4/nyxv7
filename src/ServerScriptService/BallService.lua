@@ -22,6 +22,7 @@ type Contestant = { pos: Vector3, team: string, userId: number }
 local contestantSource: (() -> { Contestant })? = nil
 local teamProvider: ((player: Player) -> string)? = nil
 local statsProvider: ((player: Player, stat: string) -> number?)? = nil
+local skillMods: ((player: Player) -> { [string]: number })? = nil
 
 function BallService.SetContestantSource(fn: () -> { Contestant })
 	contestantSource = fn
@@ -35,6 +36,22 @@ end
 -- Stat lookups for dribble feel (DRI drives touch distance/control radius).
 function BallService.SetStatsProvider(fn: ((player: Player, stat: string) -> number?)?)
 	statsProvider = fn
+end
+
+-- Equipped-skill modifiers (Control passives affect the catchment).
+function BallService.SetSkillMods(fn: ((player: Player) -> { [string]: number })?)
+	skillMods = fn
+end
+
+local function skillMod(player: Player, key: string, fallback: number): number
+	if skillMods then
+		local m = skillMods(player)
+		local v = m and m[key]
+		if typeof(v) == "number" then
+			return v
+		end
+	end
+	return fallback
 end
 
 local function statOf(player: Player, name: string): number
@@ -89,19 +106,26 @@ end
 local function scanPossession(b: BasePart)
 	-- Nearest contestant within range claims the ball.
 	local bp = b.Position
-	if bp.Y > Config.Dribble.ClaimHeight then
-		return
+	if bp.Y > Config.Dribble.ClaimHeight + 4 then
+		return -- nothing can claim a ball this high
 	end
 	local best: Contestant? = nil
 	local bestDist = math.huge
 	for _, c in contestants() do
-		-- Higher DRI = a wider first-touch catchment.
+		-- Higher DRI = a wider first-touch catchment; Control skills widen it
+		-- and aerial skills extend the claim height for that contestant.
 		local radius = Config.Dribble.ControlRadius
+		local claimH = Config.Dribble.ClaimHeight
 		if c.userId ~= 0 then
 			local pl = Players:GetPlayerByUserId(c.userId)
 			if pl then
 				radius += Config.Curves.ControlBonus(statOf(pl, "DRI"))
+				radius *= skillMod(pl, "CtrlRadius", 1)
+				claimH += skillMod(pl, "ClaimH", 0)
 			end
+		end
+		if bp.Y > claimH then
+			continue
 		end
 		local d = (c.pos - bp).Magnitude
 		if d < radius and d < bestDist then
@@ -119,11 +143,12 @@ local function scanPossession(b: BasePart)
 	if pl ~= dribbler then
 		if pl then
 			-- First touch: kill most of the ball's pace so it sticks.
+			-- Control skills (Cushion, Ball Trapping) dampen it further.
 			local vel = b.AssemblyLinearVelocity
 			local hrp = rootPart(pl)
 			local runnerSpeed = hrp and Vector3.new(hrp.AssemblyLinearVelocity.X, 0, hrp.AssemblyLinearVelocity.Z).Magnitude or 0
 			if vel.Magnitude > runnerSpeed + 6 then
-				b.AssemblyLinearVelocity = vel * Config.Dribble.FirstTouchDampen
+				b.AssemblyLinearVelocity = vel * Config.Dribble.FirstTouchDampen * skillMod(pl, "CtrlDamp", 1)
 			end
 		end
 		setDribbler(pl)

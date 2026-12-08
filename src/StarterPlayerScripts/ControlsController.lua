@@ -26,7 +26,7 @@ local C = {
 }
 
 local bindings: { [string]: string } = table.clone(Config.Controls.Keyboard)
-local heldModifiers = { SkillDribble = false, SkillShoot = false, SkillPass = false }
+local heldModifiers = { SkillDribble = false, SkillShoot = false, SkillPass = false, SkillSignature = false }
 local sprintHeld = false
 local jockeyHeld = false
 local chargeStart: number? = nil
@@ -164,6 +164,7 @@ local SKILL_CATEGORIES = {
 	SkillDribble = "Dribbling",
 	SkillShoot = "Shooting",
 	SkillPass = "Passing",
+	SkillSignature = "Signature",
 }
 
 local function predictWalkSpeed(speed: number)

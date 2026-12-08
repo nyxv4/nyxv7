@@ -46,7 +46,7 @@ local function staminaTick(player: Player, dt: number)
 	local phy = StatsService.Stat(player, "PHY") or 60
 
 	if stance == "Sprint" and not exhausted then
-		stamina -= Config.Curves.StaminaDrain(phy) * dt
+		stamina -= Config.Curves.StaminaDrain(phy) * (player:GetAttribute("StaminaDrainMult") or 1) * dt
 	else
 		stamina += Config.Curves.StaminaRegen(phy) * dt
 	end

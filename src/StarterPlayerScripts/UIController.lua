@@ -7,6 +7,7 @@ local PlayerGui = player:WaitForChild("PlayerGui")
 
 local Config = require(ReplicatedStorage.Config)
 local Remotes = require(ReplicatedStorage.RemoteDefs)
+local Skills = require(ReplicatedStorage.Config:WaitForChild("Skills"))
 local GoalCelebration = require(script.Parent.GoalCelebration)
 
 local UIController = {}
@@ -116,6 +117,9 @@ local function refreshProfile()
 	local need = math.max(1, data.XPToNext)
 	refs.xpFill.Size = UDim2.new(math.clamp(data.XP / need, 0, 1), 0, 1, 0)
 	refs.xpText.Text = data.Level >= data.MaxLevel and "MAX LEVEL" or (data.XP .. " / " .. need .. " XP")
+	if refs.renderSkills then
+		refs.renderSkills()
+	end
 end
 
 local function fetchData()
@@ -269,8 +273,8 @@ local function buildMenu()
 		{ "TRAINING", "Stage 3" },
 		{ "PLAY MATCH", "Stage 1" },
 		{ "POSITION", "" },
+		{ "SKILLS", "" },
 		{ "BATTLE PASS", "Stage 5" },
-		{ "CUSTOMIZE", "Stage 5" },
 		{ "SETTINGS", "" },
 	}
 	local y = 290
@@ -286,6 +290,8 @@ local function buildMenu()
 				showScreen("Training")
 			elseif def[1] == "POSITION" then
 				showScreen("Position")
+			elseif def[1] == "SKILLS" then
+				showScreen("Skills")
 			elseif def[1] == "SETTINGS" then
 				showScreen("Settings")
 			else
@@ -615,6 +621,144 @@ local function buildPosition()
 	end)
 end
 
+local function buildSkills()
+	local f = inst("Frame", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundColor3 = C.Bg,
+		Visible = false,
+	}, gui)
+	refs.screens.Skills = f
+
+	label(f, "SKILL LOADOUT", 32, C.Text, Enum.Font.GothamBlack, {
+		Size = UDim2.new(1, 0, 0, 50),
+		Position = UDim2.new(0, 0, 0, 18),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	refs.skillHint = label(f, "Equip up to 4 per category. Q/Z/X + 1-4 in game, B for signature.", 14, C.TextDim, Enum.Font.Gotham, {
+		Size = UDim2.new(1, -40, 0, 22),
+		Position = UDim2.new(0, 20, 0, 64),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+
+	-- Category tabs: two rows of four.
+	local tabs = inst("Frame", {
+		Size = UDim2.new(0, 660, 0, 84),
+		Position = UDim2.new(0.5, 0, 0, 92),
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundTransparency = 1,
+	}, f)
+	inst("UIGridLayout", {
+		CellSize = UDim2.new(0, 156, 0, 38),
+		CellPadding = UDim2.new(0, 8, 0, 8),
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	}, tabs)
+
+	local list = inst("ScrollingFrame", {
+		Size = UDim2.new(0, 660, 1, -260),
+		Position = UDim2.new(0.5, 0, 0, 186),
+		AnchorPoint = Vector2.new(0.5, 0),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, f)
+	inst("UIGridLayout", {
+		CellSize = UDim2.new(0, 210, 0, 72),
+		CellPadding = UDim2.new(0, 10, 0, 10),
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	}, list)
+
+	local currentCat = Skills and Skills.Categories[1] or "Dribbling"
+	local tabButtons = {}
+
+	local function equipped(cat): { string }
+		local sk = data and data.Skills
+		local eq = sk and sk.Equipped
+		return (eq and eq[cat]) or {}
+	end
+
+	local function render()
+		for _, t in pairs(tabButtons) do
+			t.BackgroundColor3 = C.PanelLight
+		end
+		if tabButtons[currentCat] then
+			tabButtons[currentCat].BackgroundColor3 = C.Blue
+		end
+		for _, child in list:GetChildren() do
+			if child:IsA("GuiObject") and not child:IsA("UILayout") then
+				child:Destroy()
+			end
+		end
+		local owned = data and data.Skills and data.Skills.Unlocked or {}
+		local eq = equipped(currentCat)
+		for _, s in ipairs(Skills.ByCat[currentCat] or {}) do
+			local slot = table.find(eq, s.id)
+			local ownedFlag = owned[s.id] == true
+			local card = inst("Frame", { BackgroundColor3 = C.Panel }, list)
+			corner(card, 10)
+			stroke(card, slot and C.Accent or C.PanelLight, slot and 2 or 1)
+			label(card, (slot and (slot .. ". ") or "") .. s.name, 15, ownedFlag and C.Text or C.TextDim, Enum.Font.GothamBold, {
+				Size = UDim2.new(1, -16, 0, 26),
+				Position = UDim2.new(0, 8, 0, 6),
+				TextWrapped = true,
+			})
+			local req = ""
+			for stat, min in s.req do
+				req ..= " " .. stat .. " " .. min
+			end
+			label(card, s.unlock ~= "starter" and not ownedFlag and ("LOCKED" .. req) or (s.kind == "Ctrl" or s.kind == "Phys" or s.kind == "Def" or s.kind == "Keep") and "PASSIVE" or ("CD " .. s.cd .. "s  ST " .. s.stam .. req), 12, C.TextDim, Enum.Font.Gotham, {
+				Size = UDim2.new(1, -16, 0, 18),
+				Position = UDim2.new(0, 8, 0, 34),
+			})
+			local b = button(card, slot and "REMOVE" or "EQUIP", slot and C.PanelLight or (ownedFlag and C.Accent or C.Dim or C.PanelLight))
+			b.Size = UDim2.new(0, 76, 0, 26)
+			b.Position = UDim2.new(1, -84, 1, -32)
+			b.TextSize = 13
+			b.MouseButton1Click:Connect(function()
+				if not ownedFlag then
+					toast(s.name .. " is locked")
+					return
+				end
+				local newEq = table.clone(eq)
+				local idx = table.find(newEq, s.id)
+				if idx then
+					table.remove(newEq, idx)
+				elseif #newEq < 4 then
+					table.insert(newEq, s.id)
+				else
+					toast("Only 4 per category")
+					return
+				end
+				task.spawn(function()
+					local ok, r = pcall(function()
+						return Remotes.Get("EquipSkills"):InvokeServer(currentCat, newEq)
+					end)
+					if ok and r and r.ok then
+						if data and data.Skills then
+							data.Skills.Equipped[currentCat] = newEq
+						end
+						render()
+					else
+						toast((r and r.reason) or "Equip failed")
+					end
+				end)
+			end)
+		end
+	end
+
+	for _, cat in ipairs(Skills.Categories) do
+		local t = button(tabs, string.upper(cat), C.PanelLight)
+		t.TextSize = 13
+		tabButtons[cat] = t
+		t.MouseButton1Click:Connect(function()
+			currentCat = cat
+			render()
+		end)
+	end
+	refs.renderSkills = render
+end
+
 local function buildSettings()
 	local f = inst("Frame", {
 		Size = UDim2.new(1, 0, 1, 0),
@@ -812,6 +956,7 @@ function UIController.Init(tutorial)
 	buildPenaltyPanel()
 	buildTraining()
 	buildPosition()
+	buildSkills()
 	buildSettings()
 	buildMatchHUD()
 

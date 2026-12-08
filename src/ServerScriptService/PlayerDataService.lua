@@ -32,6 +32,7 @@ local function defaultData()
 		Position = nil,        -- set by onboarding / SetPosition
 		Stats6 = nil,          -- generated from the position template
 		OVR = nil,             -- weighted overall, 1-99
+		Skills = nil,          -- { Unlocked = {id=true}, Equipped = {cat={ids}} }
 		WinMilestonesHit = {}, -- [milestone] = true once the OVR-up is paid
 		Stats = { Goals = 0, Assists = 0, Saves = 0, Matches = 0, Wins = 0, Losses = 0 },
 	}

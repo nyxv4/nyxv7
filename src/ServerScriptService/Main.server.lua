@@ -19,6 +19,7 @@ local ActionService = require(ServerScriptService.ActionService)
 local StatsService = require(ServerScriptService.StatsService)
 local ArenaMatchService = require(ServerScriptService.ArenaMatchService)
 local TrainingService = require(ServerScriptService.TrainingService)
+local SkillService = require(ServerScriptService.SkillService)
 
 local function modeBusy()
 	return MatchService.GetActiveMatch() ~= nil
@@ -53,11 +54,13 @@ BallService.SetStatsProvider(StatsService.Stat)
 
 PlayerDataService.Init()
 StatsService.Init()
+SkillService.Init()
 
 local function onPlayerAdded(player)
 	task.spawn(function()
 		PlayerDataService.Load(player)
 		StatsService.InitPlayer(player)
+		SkillService.EnsurePlayer(player)
 	end)
 end
 
@@ -196,6 +199,11 @@ Remotes.Get("SetPosition").OnServerEvent:Connect(function(player, pos)
 		StatsService.SetPosition(player, pos)
 	end
 end)
+
+-- ===== Phase 4: skills =====
+Remotes.Get("EquipSkills").OnServerInvoke = function(player, cat, ids)
+	return SkillService.Equip(player, tostring(cat), ids)
+end
 
 Players.PlayerRemoving:Connect(function(player)
 	MatchService.PlayerLeave(player)

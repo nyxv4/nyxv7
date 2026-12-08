@@ -10,6 +10,7 @@ local Remotes = require(ReplicatedStorage.RemoteDefs)
 
 local BallService = require(script.Parent.BallService)
 local StatsService = require(script.Parent.StatsService)
+local SkillService = require(script.Parent.SkillService)
 
 local ActionService = {}
 
@@ -96,13 +97,29 @@ local function applyStance(player: Player, hum: Humanoid, stance: string?)
 		hum.WalkSpeed = 0
 		return
 	end
+	local speed
 	if stance == "Sprint" and player:GetAttribute("Exhausted") ~= true then
-		hum.WalkSpeed = Config.Curves.SprintSpeed(stat(player, "PAC"))
+		speed = Config.Curves.SprintSpeed(stat(player, "PAC"))
 	elseif stance == "Jockey" then
-		hum.WalkSpeed = Config.Movement.Jockey
+		speed = Config.Movement.Jockey * SkillService.Mod(player, "Jockey")
 	else
-		hum.WalkSpeed = Config.Curves.RunSpeed(stat(player, "PAC"))
+		speed = Config.Curves.RunSpeed(stat(player, "PAC"))
 	end
+	-- Physical + contextual passives.
+	speed *= SkillService.Mod(player, "Speed")
+	local ball = BallService.GetBall()
+	if BallService.IsPossessedBy(player) then
+		speed *= SkillService.Mod(player, "DribbleSpeed")
+	else
+		speed *= SkillService.Mod(player, "RecoverySpeed")
+		if ball then
+			local ballTeam = ball:GetAttribute("PossessionTeam") or ""
+			if ballTeam ~= "" and ballTeam ~= BallService.TeamOf(player) then
+				speed *= SkillService.Mod(player, "PressSpeed")
+			end
+		end
+	end
+	hum.WalkSpeed = speed
 end
 
 -- -------- individual actions --------
@@ -212,14 +229,18 @@ local function doHeader(player: Player, hrp: BasePart, action: any)
 end
 
 local function doTackle(player: Player, hrp: BasePart, action: any)
-	local ball = ballNear(hrp, Config.Curves.TackleRange(stat(player, "DEF")))
+	local ball = ballNear(hrp, Config.Curves.TackleRange(stat(player, "DEF")) * SkillService.Mod(player, "TackleR"))
 	if not ball then
 		return
 	end
 	local dribbler = BallService.Dribbler()
 	if dribbler and dribbler ~= player then
+		-- Skill immunity window: the flair carried them past the challenge.
+		if SkillService.IsImmune(dribbler) then
+			return
+		end
 		-- Shielding: a strong dribbler can shrug off a standing tackle.
-		if math.random() < Config.Curves.ShieldResist(stat(dribbler, "PHY")) * 0.5 then
+		if math.random() < Config.Curves.ShieldResist(stat(dribbler, "PHY")) * SkillService.Mod(dribbler, "Shield") * 0.5 then
 			return
 		end
 		BallService.ReleasePossession(dribbler)
@@ -231,10 +252,11 @@ local function doTackle(player: Player, hrp: BasePart, action: any)
 end
 
 local function doSlide(player: Player, hrp: BasePart, hum: Humanoid, action: any)
-	local ball = ballNear(hrp, Config.Curves.SlideRange(stat(player, "DEF")))
-	moveLock[player] = os.clock() + Config.Movement.SlideRecovery
+	local ball = ballNear(hrp, Config.Curves.SlideRange(stat(player, "DEF")) * SkillService.Mod(player, "SlideR"))
+	local recovery = Config.Movement.SlideRecovery * SkillService.Mod(player, "SlideRec")
+	moveLock[player] = os.clock() + recovery
 	hum.WalkSpeed = 0
-	task.delay(Config.Movement.SlideRecovery, function()
+	task.delay(recovery, function()
 		moveLock[player] = nil
 		local h = select(2, char(player))
 		if h then
@@ -245,7 +267,7 @@ local function doSlide(player: Player, hrp: BasePart, hum: Humanoid, action: any
 		return
 	end
 	local dribbler = BallService.Dribbler()
-	if dribbler and dribbler ~= player then
+	if dribbler and dribbler ~= player and not SkillService.IsImmune(dribbler) then
 		BallService.ReleasePossession(dribbler)
 	end
 	BallService.Kick(validDirection(action.Dir), A.Slide.Power, {
@@ -285,7 +307,7 @@ local function doDive(player: Player, hrp: BasePart, hum: Humanoid, action: any)
 			if not (b and h) then
 				return
 			end
-			if (b.Position - h.Position).Magnitude < Config.Curves.KeeperReach(stat(player, "DIV")) * 0.55 then
+			if (b.Position - h.Position).Magnitude < Config.Curves.KeeperReach(stat(player, "DIV")) * SkillService.Mod(player, "KeepReach") * 0.55 then
 				local away = b.Position - goal
 				away = Vector3.new(away.X, 0, away.Z)
 				if away.Magnitude < 0.1 then
@@ -318,7 +340,7 @@ local function doKeeperDistribute(player: Player, hrp: BasePart, action: any, go
 			UserId = player.UserId, Team = BallService.TeamOf(player), Lift = A.GoalKick.Lift,
 		})
 	else
-		BallService.Kick(validDirection(action.Dir), A.Throw.Power, {
+		BallService.Kick(validDirection(action.Dir), A.Throw.Power * SkillService.Mod(player, "ThrowP"), {
 			UserId = player.UserId, Team = BallService.TeamOf(player), Lift = 0.18,
 		})
 	end
@@ -390,8 +412,12 @@ function ActionService.Handle(player: Player, action: any)
 		doKeeperDistribute(player, hrp, action, false)
 	elseif t == "GoalKick" then
 		doKeeperDistribute(player, hrp, action, true)
+	elseif t == "Skill" then
+		local result = SkillService.Use(player, tostring(action.Category), action.Slot, action)
+		if not result.ok and result.reason then
+			Remotes.Get("Notify"):FireClient(player, result.reason)
+		end
 	end
-	-- Unknown types (e.g. Skill until Phase 4) are validated then ignored.
 end
 
 Players.PlayerRemoving:Connect(function(player)

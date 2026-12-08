@@ -108,12 +108,13 @@ Config.Controls = {
 		Sprint = "LeftShift", Tackle = "MouseLeft", Slide = "C",
 		Jockey = "V", Header = "Space", Camera = "T",
 		SkillDribble = "Q", SkillShoot = "Z", SkillPass = "X",
+		SkillSignature = "B",
 	},
 	-- Gamepad defaults (fixed; not rebindable).
 	Gamepad = {
 		Shoot = "ButtonX", Pass = "ButtonY", Through = "ButtonR1", Lob = "ButtonL1",
 		Sprint = "ButtonR2", Jockey = "ButtonL2", Header = "ButtonA",
-		Slide = "ButtonB", Camera = "ButtonL3",
+		Slide = "ButtonB", Camera = "ButtonL3", SkillSignature = "ButtonR3",
 	},
 }
 
