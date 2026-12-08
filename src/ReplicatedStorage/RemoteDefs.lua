@@ -1,0 +1,44 @@
+-- Shared remote definitions. The server creates the folder; the client waits for it.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Remotes = {}
+
+Remotes.Definitions = {
+	GetPlayerData = { Class = "RemoteFunction" },
+	SetTutorial = { Class = "RemoteEvent" },
+	TutorialProgress = { Class = "RemoteEvent" },
+	StartMatch = { Class = "RemoteFunction" },
+	LeaveMatch = { Class = "RemoteEvent" },
+	KickBall = { Class = "RemoteEvent" },
+	MatchState = { Class = "RemoteEvent" },
+	Notify = { Class = "RemoteEvent" },
+	RequestQueue = { Class = "RemoteFunction" },
+	StartDuelAI = { Class = "RemoteFunction" },
+	LeaveQueue = { Class = "RemoteEvent" },
+	PenaltyStart = { Class = "RemoteFunction" },
+	PenaltyAction = { Class = "RemoteEvent" },
+	PenaltyState = { Class = "RemoteEvent" },
+}
+
+local folder
+if RunService:IsServer() then
+	folder = Instance.new("Folder")
+	folder.Name = "Remotes"
+	for name, def in pairs(Remotes.Definitions) do
+		local remote = Instance.new(def.Class)
+		remote.Name = name
+		remote.Parent = folder
+	end
+	folder.Parent = ReplicatedStorage
+else
+	folder = ReplicatedStorage:WaitForChild("Remotes")
+end
+
+Remotes.Folder = folder
+
+function Remotes.Get(name)
+	return Remotes.Folder:WaitForChild(name)
+end
+
+return Remotes

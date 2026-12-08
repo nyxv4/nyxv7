@@ -1,0 +1,402 @@
+<?xml version="1.0" encoding="utf-8"?>
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+	<Item class="Folder" referent="RBX0">
+		<Properties>
+			<string name="Name">MatchPitch</string>
+		</Properties>
+		<Item class="Part" referent="RBX1">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">true</bool>
+				<CoordinateFrame name="CFrame"><X>0</X><Y>-1.05</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.125</R><G>0.137</G><B>0.165</B></Color3>
+				<string name="Name">Apron</string>
+				<Vector3 name="size"><X>1200</X><Y>1</Y><Z>1200</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX2">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">true</bool>
+				<CoordinateFrame name="CFrame"><X>0</X><Y>-0.45</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.196</R><G>0.549</G><B>0.282</B></Color3>
+				<string name="Name">Pitch</string>
+				<Vector3 name="size"><X>220</X><Y>1</Y><Z>140</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX3">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>-109.5</X><Y>0.08</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">Line</string>
+				<Vector3 name="size"><X>0.5</X><Y>0.05</Y><Z>140</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX4">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>109.5</X><Y>0.08</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">Line</string>
+				<Vector3 name="size"><X>0.5</X><Y>0.05</Y><Z>140</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX5">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>0</X><Y>0.08</Y><Z>-69.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">Line</string>
+				<Vector3 name="size"><X>220</X><Y>0.05</Y><Z>0.5</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX6">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>0</X><Y>0.08</Y><Z>69.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">Line</string>
+				<Vector3 name="size"><X>220</X><Y>0.05</Y><Z>0.5</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX7">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>0</X><Y>0.08</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">Line</string>
+				<Vector3 name="size"><X>0.5</X><Y>0.05</Y><Z>140</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX8">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>0</X><Y>0.08</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">CenterCircle</string>
+				<Vector3 name="size"><X>0.06</X><Y>18</Y><Z>18</Z></Vector3>
+				<float name="Transparency">0</float>
+				<token name="Shape">2</token>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX9">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>0</X><Y>0.08</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">CenterSpot</string>
+				<Vector3 name="size"><X>0.08</X><Y>2</Y><Z>2</Z></Vector3>
+				<float name="Transparency">0</float>
+				<token name="Shape">2</token>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX10">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>92</X><Y>0.09</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">BoxLine</string>
+				<Vector3 name="size"><X>0.4</X><Y>0.05</Y><Z>52</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX11">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>101</X><Y>0.09</Y><Z>-26</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">BoxLine</string>
+				<Vector3 name="size"><X>18</X><Y>0.05</Y><Z>0.4</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX12">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>101</X><Y>0.09</Y><Z>26</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">BoxLine</string>
+				<Vector3 name="size"><X>18</X><Y>0.05</Y><Z>0.4</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX13">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>104</X><Y>0.09</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">BoxLine</string>
+				<Vector3 name="size"><X>0.4</X><Y>0.05</Y><Z>22</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX14">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>107</X><Y>0.09</Y><Z>-11</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">BoxLine</string>
+				<Vector3 name="size"><X>6</X><Y>0.05</Y><Z>0.4</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX15">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>107</X><Y>0.09</Y><Z>11</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">BoxLine</string>
+				<Vector3 name="size"><X>6</X><Y>0.05</Y><Z>0.4</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX16">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">true</bool>
+				<CoordinateFrame name="CFrame"><X>114</X><Y>7</Y><Z>-15</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">GoalPost</string>
+				<Vector3 name="size"><X>8</X><Y>14</Y><Z>1</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX17">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">true</bool>
+				<CoordinateFrame name="CFrame"><X>114</X><Y>7</Y><Z>15</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">GoalPost</string>
+				<Vector3 name="size"><X>8</X><Y>14</Y><Z>1</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX18">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">true</bool>
+				<CoordinateFrame name="CFrame"><X>114</X><Y>14</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">GoalBar</string>
+				<Vector3 name="size"><X>8</X><Y>1</Y><Z>31</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX19">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">true</bool>
+				<CoordinateFrame name="CFrame"><X>118</X><Y>7</Y><Z>-15</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">GoalPost</string>
+				<Vector3 name="size"><X>1</X><Y>14</Y><Z>1</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX20">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">true</bool>
+				<CoordinateFrame name="CFrame"><X>118</X><Y>7</Y><Z>15</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">GoalPost</string>
+				<Vector3 name="size"><X>1</X><Y>14</Y><Z>1</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX21">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>114</X><Y>7.5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">GoalSensor</string>
+				<Vector3 name="size"><X>12</X><Y>15</Y><Z>30</Z></Vector3>
+				<float name="Transparency">1</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX22">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>-15</X><Y>0.09</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">KickoffSpot</string>
+				<Vector3 name="size"><X>0.08</X><Y>2</Y><Z>2</Z></Vector3>
+				<float name="Transparency">0</float>
+				<token name="Shape">2</token>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX23">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>-92</X><Y>0.09</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">BoxLine</string>
+				<Vector3 name="size"><X>0.4</X><Y>0.05</Y><Z>52</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX24">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>-101</X><Y>0.09</Y><Z>-26</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">BoxLine</string>
+				<Vector3 name="size"><X>18</X><Y>0.05</Y><Z>0.4</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX25">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>-101</X><Y>0.09</Y><Z>26</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">BoxLine</string>
+				<Vector3 name="size"><X>18</X><Y>0.05</Y><Z>0.4</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX26">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>-104</X><Y>0.09</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">BoxLine</string>
+				<Vector3 name="size"><X>0.4</X><Y>0.05</Y><Z>22</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX27">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>-107</X><Y>0.09</Y><Z>-11</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">BoxLine</string>
+				<Vector3 name="size"><X>6</X><Y>0.05</Y><Z>0.4</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX28">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>-107</X><Y>0.09</Y><Z>11</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">BoxLine</string>
+				<Vector3 name="size"><X>6</X><Y>0.05</Y><Z>0.4</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX29">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">true</bool>
+				<CoordinateFrame name="CFrame"><X>-114</X><Y>7</Y><Z>-15</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">GoalPost</string>
+				<Vector3 name="size"><X>8</X><Y>14</Y><Z>1</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX30">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">true</bool>
+				<CoordinateFrame name="CFrame"><X>-114</X><Y>7</Y><Z>15</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">GoalPost</string>
+				<Vector3 name="size"><X>8</X><Y>14</Y><Z>1</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX31">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">true</bool>
+				<CoordinateFrame name="CFrame"><X>-114</X><Y>14</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">GoalBar</string>
+				<Vector3 name="size"><X>8</X><Y>1</Y><Z>31</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX32">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">true</bool>
+				<CoordinateFrame name="CFrame"><X>-118</X><Y>7</Y><Z>-15</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">GoalPost</string>
+				<Vector3 name="size"><X>1</X><Y>14</Y><Z>1</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX33">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">true</bool>
+				<CoordinateFrame name="CFrame"><X>-118</X><Y>7</Y><Z>15</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">GoalPost</string>
+				<Vector3 name="size"><X>1</X><Y>14</Y><Z>1</Z></Vector3>
+				<float name="Transparency">0</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX34">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>-114</X><Y>7.5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">GoalSensor</string>
+				<Vector3 name="size"><X>12</X><Y>15</Y><Z>30</Z></Vector3>
+				<float name="Transparency">1</float>
+			</Properties>
+		</Item>
+		<Item class="Part" referent="RBX35">
+			<Properties>
+				<bool name="Anchored">true</bool>
+				<bool name="CanCollide">false</bool>
+				<CoordinateFrame name="CFrame"><X>15</X><Y>0.09</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+				<Color3 name="Color"><R>0.94</R><G>0.94</G><B>0.94</B></Color3>
+				<string name="Name">KickoffSpot</string>
+				<Vector3 name="size"><X>0.08</X><Y>2</Y><Z>2</Z></Vector3>
+				<float name="Transparency">0</float>
+				<token name="Shape">2</token>
+			</Properties>
+		</Item>
+		<Item class="Folder" referent="RBX36">
+			<Properties>
+				<string name="Name">Entities</string>
+			</Properties>
+		</Item>
+	</Item>
+</roblox>
