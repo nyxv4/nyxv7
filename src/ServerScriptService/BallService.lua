@@ -273,6 +273,38 @@ function BallService.Init(parent: Instance): BasePart
 		b:SetNetworkOwner(nil)
 	end)
 	b.Parent = parent
+
+	-- Visual upgrade: welded panel patches over the physics sphere. The
+	-- patches are non-collide decorations locked to the ball's transform,
+	-- so physics, sensors and trails are unaffected.
+	local visual = Instance.new("Model")
+	visual.Name = "BallPanels"
+	local PATCHES = 26
+	local golden = math.pi * (3 - math.sqrt(5))
+	for i = 0, PATCHES - 1 do
+		local y = 1 - (i + 0.5) / PATCHES * 2
+		local r = math.sqrt(math.max(0, 1 - y * y))
+		local theta = golden * i
+		local dir = Vector3.new(math.cos(theta) * r, y, math.sin(theta) * r)
+		local patch = Instance.new("Part")
+		patch.Name = "Panel"
+		patch.Shape = Enum.PartType.Ball
+		patch.Size = Vector3.new(0.55, 0.55, 0.16)
+		patch.Color = Color3.fromRGB(30, 32, 38)
+		patch.Material = Enum.Material.SmoothPlastic
+		patch.CanCollide = false
+		patch.CanQuery = false
+		patch.CanTouch = false
+		patch.Massless = true
+		patch.CFrame = b.CFrame * CFrame.new(dir * 1.04) * CFrame.lookAt(Vector3.zero, dir)
+		patch.Parent = visual
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = b
+		weld.Part1 = patch
+		weld.Parent = patch
+	end
+	visual.Parent = parent
+
 	BallService.ResetTo(Vector3.new(0, 3, 0))
 
 	if not loopConn then

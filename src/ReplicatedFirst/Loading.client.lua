@@ -168,12 +168,15 @@ if not game:IsLoaded() then
 end
 
 local assets = ReplicatedStorage:GetDescendants()
+for _, d in ipairs(workspace:GetDescendants()) do
+	table.insert(assets, d)
+end
 local preloadStarted = os.clock()
-for first = 1, #assets, 20 do
+for first = 1, #assets, 50 do
 	if os.clock() - preloadStarted > MAX_PRELOAD_SECONDS then
 		break
 	end
-	local batch = table.move(assets, first, math.min(first + 19, #assets), 1, {})
+	local batch = table.move(assets, first, math.min(first + 49, #assets), 1, {})
 	local ok, err = pcall(function()
 		ContentProvider:PreloadAsync(batch)
 	end)

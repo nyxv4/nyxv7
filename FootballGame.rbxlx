@@ -176,12 +176,15 @@ if not game:IsLoaded() then
 end
 
 local assets = ReplicatedStorage:GetDescendants()
+for _, d in ipairs(workspace:GetDescendants()) do
+	table.insert(assets, d)
+end
 local preloadStarted = os.clock()
-for first = 1, #assets, 20 do
+for first = 1, #assets, 50 do
 	if os.clock() - preloadStarted > MAX_PRELOAD_SECONDS then
 		break
 	end
-	local batch = table.move(assets, first, math.min(first + 19, #assets), 1, {})
+	local batch = table.move(assets, first, math.min(first + 49, #assets), 1, {})
 	local ok, err = pcall(function()
 		ContentProvider:PreloadAsync(batch)
 	end)
@@ -941,7 +944,20 @@ if RunService:IsServer() then
 	end
 	folder.Parent = ReplicatedStorage
 else
-	folder = ReplicatedStorage:WaitForChild("Remotes")
+	folder = ReplicatedStorage:WaitForChild("Remotes", 20)
+	if not folder then
+		-- No server (e.g. Studio client-only test): build local stand-ins so
+		-- the menu can still run on fallback data instead of hanging forever.
+		warn("[Remotes] Server folder missing; using local stand-ins")
+		folder = Instance.new("Folder")
+		folder.Name = "Remotes"
+		for name, def in pairs(Remotes.Definitions) do
+			local remote = Instance.new(def.Class)
+			remote.Name = name
+			remote.Parent = folder
+		end
+		folder.Parent = ReplicatedStorage
+	end
 end
 
 Remotes.Folder = folder
@@ -2595,6 +2611,38 @@ function BallService.Init(parent: Instance): BasePart
 		b:SetNetworkOwner(nil)
 	end)
 	b.Parent = parent
+
+	-- Visual upgrade: welded panel patches over the physics sphere. The
+	-- patches are non-collide decorations locked to the ball's transform,
+	-- so physics, sensors and trails are unaffected.
+	local visual = Instance.new("Model")
+	visual.Name = "BallPanels"
+	local PATCHES = 26
+	local golden = math.pi * (3 - math.sqrt(5))
+	for i = 0, PATCHES - 1 do
+		local y = 1 - (i + 0.5) / PATCHES * 2
+		local r = math.sqrt(math.max(0, 1 - y * y))
+		local theta = golden * i
+		local dir = Vector3.new(math.cos(theta) * r, y, math.sin(theta) * r)
+		local patch = Instance.new("Part")
+		patch.Name = "Panel"
+		patch.Shape = Enum.PartType.Ball
+		patch.Size = Vector3.new(0.55, 0.55, 0.16)
+		patch.Color = Color3.fromRGB(30, 32, 38)
+		patch.Material = Enum.Material.SmoothPlastic
+		patch.CanCollide = false
+		patch.CanQuery = false
+		patch.CanTouch = false
+		patch.Massless = true
+		patch.CFrame = b.CFrame * CFrame.new(dir * 1.04) * CFrame.lookAt(Vector3.zero, dir)
+		patch.Parent = visual
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = b
+		weld.Part1 = patch
+		weld.Parent = patch
+	end
+	visual.Parent = parent
+
 	BallService.ResetTo(Vector3.new(0, 3, 0))
 
 	if not loopConn then
@@ -6861,31 +6909,65 @@ return GoalCelebration
           <string name="Name">Main</string>
           <string name="Source"><![CDATA[-- Client bootstrap.
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Controllers = script.Parent
+local player = Players.LocalPlayer
+local PlayerGui = player:WaitForChild("PlayerGui")
 
-local UIController = require(Controllers.UIController)
-local ControlsController = require(Controllers.ControlsController)
-local TutorialController = require(Controllers.TutorialController)
-local PenaltyController = require(Controllers.PenaltyController)
-local DribbleAnimator = require(Controllers.DribbleAnimator)
-local PlayerCard = require(Controllers.PlayerCard)
-local Remotes = require(ReplicatedStorage.RemoteDefs)
+-- Boot status overlay: stays up until every controller has initialised.
+-- If anything fails it shows the error instead of a blank screen.
+local bootGui = Instance.new("ScreenGui")
+bootGui.Name = "BootStatus"
+bootGui.ResetOnSpawn = false
+bootGui.DisplayOrder = 100
+local bootLabel = Instance.new("TextLabel")
+bootLabel.Size = UDim2.fromScale(1, 1)
+bootLabel.BackgroundColor3 = Color3.fromRGB(8, 14, 34)
+bootLabel.TextColor3 = Color3.new(1, 1, 1)
+bootLabel.Font = Enum.Font.GothamBold
+bootLabel.TextSize = 22
+bootLabel.Text = "LOADING..."
+bootLabel.Parent = bootGui
+bootGui.Parent = PlayerGui
 
-ControlsController.ActionHook = TutorialController.NoteAction
-ControlsController.Init()
-PenaltyController.Init()
-DribbleAnimator.Init()
-UIController.Init(TutorialController)
-
-Remotes.Get("CardReveal").OnClientEvent:Connect(function(data)
-	if type(data) == "table" and data.OVR then
-		PlayerCard.reveal(data)
+local bootDone = false
+task.delay(15, function()
+	if not bootDone then
+		bootLabel.Text = "WAITING FOR SERVER...\n(start a local server in Studio: Test > Start Server and Players)"
 	end
 end)
 
-print("[FootballGame] Client ready")
+local ok, err = pcall(function()
+	local Controllers = script.Parent
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+	local UIController = require(Controllers.UIController)
+	local ControlsController = require(Controllers.ControlsController)
+	local TutorialController = require(Controllers.TutorialController)
+	local PenaltyController = require(Controllers.PenaltyController)
+	local DribbleAnimator = require(Controllers.DribbleAnimator)
+	local PlayerCard = require(Controllers.PlayerCard)
+	local Remotes = require(ReplicatedStorage.RemoteDefs)
+
+	ControlsController.ActionHook = TutorialController.NoteAction
+	ControlsController.Init()
+	PenaltyController.Init()
+	DribbleAnimator.Init()
+	UIController.Init(TutorialController)
+
+	Remotes.Get("CardReveal").OnClientEvent:Connect(function(data)
+		if type(data) == "table" and data.OVR then
+			PlayerCard.reveal(data)
+		end
+	end)
+end)
+bootDone = true
+if ok then
+	bootGui:Destroy()
+	print("[FootballGame] Client ready")
+else
+	bootLabel.Text = "BOOT ERROR:\n" .. tostring(err)
+	warn("[FootballGame] Client boot failed: " .. tostring(err))
+end
 ]]></string>
         </Properties>
       </Item>

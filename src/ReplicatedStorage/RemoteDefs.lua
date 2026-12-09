@@ -53,7 +53,20 @@ if RunService:IsServer() then
 	end
 	folder.Parent = ReplicatedStorage
 else
-	folder = ReplicatedStorage:WaitForChild("Remotes")
+	folder = ReplicatedStorage:WaitForChild("Remotes", 20)
+	if not folder then
+		-- No server (e.g. Studio client-only test): build local stand-ins so
+		-- the menu can still run on fallback data instead of hanging forever.
+		warn("[Remotes] Server folder missing; using local stand-ins")
+		folder = Instance.new("Folder")
+		folder.Name = "Remotes"
+		for name, def in pairs(Remotes.Definitions) do
+			local remote = Instance.new(def.Class)
+			remote.Name = name
+			remote.Parent = folder
+		end
+		folder.Parent = ReplicatedStorage
+	end
 end
 
 Remotes.Folder = folder
