@@ -101,6 +101,9 @@ local function showScreen(name)
 	for k, frame in pairs(refs.screens) do
 		frame.Visible = (k == name)
 	end
+	if name == "Settings" and refs.refreshSettings then
+		refs.refreshSettings()
+	end
 end
 
 local function toast(text)
@@ -121,6 +124,21 @@ local function refreshProfile()
 	local need = math.max(1, data.XPToNext)
 	refs.xpFill.Size = UDim2.new(math.clamp(data.XP / need, 0, 1), 0, 1, 0)
 	refs.xpText.Text = data.Level >= data.MaxLevel and "MAX LEVEL" or (data.XP .. " / " .. need .. " XP")
+	if refs.profileStats then
+		local s6 = data.Stats6
+		if type(s6) == "table" then
+			local top = {}
+			for k, v in pairs(s6) do
+				table.insert(top, { k = k, v = v })
+			end
+			table.sort(top, function(a, b) return a.v > b.v end)
+			local parts = { "OVR " .. tostring(data.OVR or "?") .. "  " .. tostring(data.Position or "") }
+			for i = 1, math.min(3, #top) do
+				parts[#parts + 1] = top[i].k .. " " .. top[i].v
+			end
+			refs.profileStats.Text = table.concat(parts, "   ")
+		end
+	end
 	if refs.renderSkills then
 		refs.renderSkills()
 	end
@@ -270,6 +288,10 @@ local function buildMenu()
 	refs.profileDiamonds = label(card, "DIAMONDS: 0", 16, C.Blue, Enum.Font.GothamBold, {
 		Size = UDim2.new(1, -32, 0, 22),
 		Position = UDim2.new(0, 16, 0, 122),
+	})
+	refs.profileStats = label(card, "", 11, C.Text, Enum.Font.Gotham, {
+		Size = UDim2.new(1, -32, 0, 20),
+		Position = UDim2.new(0, 16, 0, 146),
 	})
 
 	-- Menu buttons
@@ -1091,7 +1113,7 @@ local function buildSettings()
 	refs.screens.Settings = f
 
 	local card = inst("Frame", {
-		Size = UDim2.new(0, 420, 0, 280),
+		Size = UDim2.new(0, 420, 0, 320),
 		Position = UDim2.new(0.5, 0, 0.5, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = C.Panel,
@@ -1124,6 +1146,48 @@ local function buildSettings()
 	end
 	toggle("Music", 80, function() return musicOn end, function(v) musicOn = v end)
 	toggle("Sound Effects", 140, function() return sfxOn end, function(v) sfxOn = v end)
+
+	-- Celebration picker: cycles owned celebration cosmetics (BP rewards).
+	local celOptions = { "default" }
+	local celIndex = 1
+	local celBtn = button(card, "", C.PanelLight)
+	celBtn.Size = UDim2.new(0, 220, 0, 36)
+	celBtn.Position = UDim2.new(1, -260, 0, 200)
+	local function refreshCelOptions()
+		table.clear(celOptions)
+		celOptions[1] = "default"
+		if data and data.Owned then
+			for key in pairs(data.Owned) do
+				if type(key) == "string" and key:sub(1, 12) == "celebration_" then
+					table.insert(celOptions, key)
+				end
+			end
+		end
+		table.sort(celOptions)
+		celIndex = 1
+		local equippedCel = data and data.Equipped and data.Equipped.Celebration
+		for i, id in ipairs(celOptions) do
+			if id == equippedCel then
+				celIndex = i
+				break
+			end
+		end
+		local id = celOptions[celIndex]
+		celBtn.Text = "CEL: " .. (id == "default" and "DEFAULT" or string.upper(id:gsub("celebration_", ""):gsub("_", " ")))
+	end
+	refreshCelOptions()
+	refs.refreshSettings = refreshCelOptions
+	celBtn.MouseButton1Click:Connect(function()
+		celIndex = celIndex % #celOptions + 1
+		local id = celOptions[celIndex]
+		Remotes.Get("EquipCosmetic"):FireServer("Celebration", id)
+		if data then
+			data.Equipped = data.Equipped or {}
+			data.Equipped.Celebration = (id == "default") and nil or id
+		end
+		local cur = celOptions[celIndex]
+		celBtn.Text = "CEL: " .. (cur == "default" and "DEFAULT" or string.upper(cur:gsub("celebration_", ""):gsub("_", " ")))
+	end)
 
 	local back = button(card, "BACK", C.PanelLight)
 	back.Size = UDim2.new(0, 140, 0, 44)
@@ -1257,6 +1321,11 @@ local function buildMatchHUD()
 		Position = UDim2.new(0, 0, 0, 72),
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
+	refs.resultRating = label(res, "", 20, C.Blue, Enum.Font.GothamBold, {
+		Size = UDim2.new(1, 0, 0, 30),
+		Position = UDim2.new(0, 0, 0, 112),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
 	local rematch = button(res, "REMATCH", C.Accent)
 	rematch.Size = UDim2.new(0, 160, 0, 46)
 	rematch.Position = UDim2.new(0.5, -170, 1, -64)
@@ -1346,7 +1415,7 @@ function UIController.Init(tutorial)
 				refs.matchStatus.Text = "HALF TIME"
 			elseif state.Phase == "GoalPause" then
 				refs.matchStatus.Text = "GOAL!"
-				GoalCelebration.Play(state.Scorer or "", 4)
+				GoalCelebration.Play(state.Scorer or "", 4, data and data.Equipped and data.Equipped.Celebration or nil)
 			elseif state.Phase == "GoldenGoal" then
 				refs.matchStatus.Text = "GOLDEN GOAL"
 			elseif state.Phase == "Restart" then
@@ -1357,6 +1426,7 @@ function UIController.Init(tutorial)
 					refs.resultTitle.Text = "FULL TIME"
 					refs.resultScore.Text = state.Home .. " - " .. state.Away
 						.. (state.Motm and state.Motm ~= "" and ("   MOTM: " .. state.Motm) or "")
+					refs.resultRating.Text = state.Rating and string.format("MATCH RATING: %.1f", state.Rating) or ""
 					refs.resultPanel.Visible = true
 				end
 			else

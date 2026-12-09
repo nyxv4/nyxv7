@@ -187,7 +187,7 @@ finish = function()
 	if won then
 		QuestService.Progress(s.Player, "win", 1)
 	end
-	Remotes.Get("PenaltyState"):FireClient(s.Player, { Active = false, You = s.You, CPU = s.CPU, Won = won })
+	Remotes.Get("PenaltyState"):FireClient(s.Player, { Active = false, You = s.You, CPU = s.CPU, Won = won, Rating = StatsService.EndMatch(s.Player) })
 	Remotes.Get("Notify"):FireClient(s.Player, won and ("Shootout won " .. s.You .. "-" .. s.CPU) or ("Shootout lost " .. s.You .. "-" .. s.CPU))
 	if s.Keeper then s.Keeper:Destroy() end
 	if s.Actor then s.Actor:Destroy() end
@@ -220,6 +220,7 @@ function PenaltyService.Start(player, role)
 	shootout.Actor.CFrame = CFrame.new(spotX - gs * 4, 2.4, 0)
 	shootout.Actor.Transparency = 0.35
 
+	StatsService.BeginMatch(player)
 	tpPlayer(spotX - gs * 4, 0)
 	shootout.Round = 0
 	nextRound()

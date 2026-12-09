@@ -30,6 +30,8 @@ Remotes.Definitions = {
 	TrainingAction = { Class = "RemoteEvent" },
 	-- Phase 4: skill loadout
 	EquipSkills = { Class = "RemoteFunction" },
+	-- Phase 5: cosmetics equip
+	EquipCosmetic = { Class = "RemoteEvent" },
 	-- Phase 5: battle pass claims
 	ClaimBPReward = { Class = "RemoteFunction" },
 	-- Phase 6: quests, replays, private matches

@@ -214,6 +214,26 @@ Remotes.Get("EquipSkills").OnServerInvoke = function(player, cat, ids)
 	return SkillService.Equip(player, tostring(cat), ids)
 end
 
+Remotes.Get("EquipCosmetic").OnServerEvent:Connect(function(player, kind, id)
+	kind = tostring(kind or "")
+	id = tostring(id or "")
+	if kind ~= "Celebration" then
+		return
+	end
+	local data = PlayerDataService.Get(player)
+	if not data then
+		return
+	end
+	data.Equipped = data.Equipped or {}
+	if id == "" or id == "default" then
+		data.Equipped[kind] = nil
+		return
+	end
+	if data.Owned and data.Owned[id] then
+		data.Equipped[kind] = id
+	end
+end)
+
 -- ===== Phase 5: battle pass =====
 Remotes.Get("ClaimBPReward").OnServerInvoke = function(player, level, track)
 	return BattlePassService.Claim(player, tonumber(level), tostring(track))

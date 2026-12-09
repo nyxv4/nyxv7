@@ -73,6 +73,8 @@ local function endMatch()
 	end
 	local m = match
 	match = nil
+	local player = m.Player
+	local rating = player and StatsService.EndMatch(player) or nil
 
 	AIService.Clear()
 	BallService.ResetTo(Vector3.new(0, 3, 0))
@@ -88,9 +90,9 @@ local function endMatch()
 		Half = m.Half,
 		Motm = (m.PlayerGoals or 0) > 0 and (player.Name .. " (" .. m.PlayerGoals .. ")") or "—",
 		Scorer = m.Scorer or "",
+		Rating = rating,
 	})
 
-	local player = m.Player
 	if player and player.Parent then
 		local result = "draw"
 		if m.Home > m.Away then result = "win"
@@ -318,6 +320,7 @@ function MatchService.Start(player, mode, diff)
 
 	AIService.Init(pitchFolder())
 	AIService.SpawnAll(Config.AIDifficulty[diff])
+	StatsService.BeginMatch(player)
 
 	match = {
 		Mode = mode,

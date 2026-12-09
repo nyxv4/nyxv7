@@ -248,6 +248,52 @@ function StatsService.CheckWinMilestone(player: Player)
 	end
 end
 
+-- ---------- per-match event counters (post-match rating) ----------
+local matchEvents = {} -- [player] = { Shots, Passes, Tackles, Saves, Skills, GoalsBase }
+
+function StatsService.BeginMatch(player: Player)
+	local data = PlayerDataService.Get(player)
+	matchEvents[player] = {
+		Shots = 0, Passes = 0, Tackles = 0, Saves = 0, Skills = 0,
+		GoalsBase = data and data.Stats.Goals or 0,
+	}
+end
+
+function StatsService.Record(player: Player, key: string)
+	local m = matchEvents[player]
+	if m then
+		m[key] = (m[key] or 0) + 1
+	end
+end
+
+function StatsService.MatchRating(player: Player): number?
+	local m = matchEvents[player]
+	local data = PlayerDataService.Get(player)
+	if not (m and data) then
+		return nil
+	end
+	local goals = math.max(0, (data.Stats.Goals or 0) - (m.GoalsBase or 0))
+	local g = function(k) return m[k] or 0 end
+	local score
+	if StatsService.IsKeeper(player) then
+		score = 6 + g("Saves") * 0.5 + g("Passes") * 0.05
+	else
+		score = 6 + goals * 1.2 + g("Shots") * 0.15 + g("Passes") * 0.06
+			+ g("Tackles") * 0.1 + g("Skills") * 0.15
+	end
+	return math.clamp(math.floor(score * 10 + 0.5) / 10, 1, 10)
+end
+
+function StatsService.EndMatch(player: Player): number?
+	local rating = StatsService.MatchRating(player)
+	matchEvents[player] = nil
+	return rating
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	matchEvents[player] = nil
+end)
+
 -- Stamina loop: sprint stance drains, everything else regens.
 local staminaClock = 0
 function StatsService.Init()

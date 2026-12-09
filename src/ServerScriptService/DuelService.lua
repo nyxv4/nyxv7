@@ -120,6 +120,10 @@ local function endDuel()
 			QuestService.Progress(player, "win", 1)
 		end
 		Remotes.Get("Notify"):FireClient(player, won and ("You beat " .. opponentName .. "!") or ("You lost to " .. opponentName))
+		local rating = StatsService.EndMatch(player)
+		if rating then
+			Remotes.Get("MatchState"):FireClient(player, { Active = true, Mode = "1v1", Phase = "FullTime", Home = d.ScoreA, Away = d.ScoreB, TimeLeft = 0, Rating = rating })
+		end
 	end
 	award(d.A, d.ScoreA > d.ScoreB, d.NameB)
 	if d.B then award(d.B, d.ScoreB > d.ScoreA, d.NameA) end
@@ -186,6 +190,10 @@ function DuelService.Start(playerA, playerB, diffKey)
 		ScoreA = 0, ScoreB = 0, TimeLeft = D.MatchLength, Phase = "Play",
 	}
 	resetPositions()
+	StatsService.BeginMatch(playerA)
+	if playerB then
+		StatsService.BeginMatch(playerB)
+	end
 
 	local duelField = { cx = OX, halfL = AL, halfW = AW, goalW = GW, goalH = GH }
 	if not playerB then

@@ -401,6 +401,17 @@ function ActionService.Handle(player: Player, action: any)
 		cooldowns[player] = per
 	end
 
+	-- Feed the post-match rating counters (attempts, not outcomes).
+	local ratingKey = ({
+		Shoot = "Shots", Header = "Shots", Pass = "Passes", Through = "Passes",
+		Lob = "Passes", Tackle = "Tackles", Slide = "Tackles", Dive = "Saves",
+	})[t]
+	if ratingKey then
+		StatsService.Record(player, ratingKey)
+	elseif t == "Skill" then
+		StatsService.Record(player, "Skills")
+	end
+
 	local handler = HANDLERS[t]
 	if handler then
 		handler(player, hrp, action)

@@ -918,6 +918,8 @@ Remotes.Definitions = {
 	TrainingAction = { Class = "RemoteEvent" },
 	-- Phase 4: skill loadout
 	EquipSkills = { Class = "RemoteFunction" },
+	-- Phase 5: cosmetics equip
+	EquipCosmetic = { Class = "RemoteEvent" },
 	-- Phase 5: battle pass claims
 	ClaimBPReward = { Class = "RemoteFunction" },
 	-- Phase 6: quests, replays, private matches
@@ -1864,6 +1866,17 @@ function ActionService.Handle(player: Player, action: any)
 		cooldowns[player] = per
 	end
 
+	-- Feed the post-match rating counters (attempts, not outcomes).
+	local ratingKey = ({
+		Shoot = "Shots", Header = "Shots", Pass = "Passes", Through = "Passes",
+		Lob = "Passes", Tackle = "Tackles", Slide = "Tackles", Dive = "Saves",
+	})[t]
+	if ratingKey then
+		StatsService.Record(player, ratingKey)
+	elseif t == "Skill" then
+		StatsService.Record(player, "Skills")
+	end
+
 	local handler = HANDLERS[t]
 	if handler then
 		handler(player, hrp, action)
@@ -2050,10 +2063,12 @@ local function endMatch()
 	AIService.Clear()
 	BallService.ResetTo(Vector3.new(FIELD.cx, 3, 0))
 
+	local rating = m.Player and StatsService.EndMatch(m.Player) or nil
 	Remotes.Get("MatchState"):FireAllClients({
 		Active = true, Mode = m.Mode, Phase = "FullTime",
 		Home = m.Home, Away = m.Away, TimeLeft = 0, Half = 1,
 		Winner = (m.Home > m.Away and "Home") or (m.Away > m.Home and "Away") or "Draw",
+		Rating = rating,
 	})
 
 	local player = m.Player
@@ -2249,6 +2264,7 @@ function ArenaMatchService.Start(player: Player, mode: string, diff: string): an
 	}
 
 	AIService.Init(arena :: Folder)
+	StatsService.BeginMatch(player)
 	-- Home side: the player takes the last slot; bots fill the rest.
 	local homes = squad.homes
 	for i = 1, #squad.roles - 1 do
@@ -2886,6 +2902,10 @@ local function endDuel()
 			QuestService.Progress(player, "win", 1)
 		end
 		Remotes.Get("Notify"):FireClient(player, won and ("You beat " .. opponentName .. "!") or ("You lost to " .. opponentName))
+		local rating = StatsService.EndMatch(player)
+		if rating then
+			Remotes.Get("MatchState"):FireClient(player, { Active = true, Mode = "1v1", Phase = "FullTime", Home = d.ScoreA, Away = d.ScoreB, TimeLeft = 0, Rating = rating })
+		end
 	end
 	award(d.A, d.ScoreA > d.ScoreB, d.NameB)
 	if d.B then award(d.B, d.ScoreB > d.ScoreA, d.NameA) end
@@ -2952,6 +2972,10 @@ function DuelService.Start(playerA, playerB, diffKey)
 		ScoreA = 0, ScoreB = 0, TimeLeft = D.MatchLength, Phase = "Play",
 	}
 	resetPositions()
+	StatsService.BeginMatch(playerA)
+	if playerB then
+		StatsService.BeginMatch(playerB)
+	end
 
 	local duelField = { cx = OX, halfL = AL, halfW = AW, goalW = GW, goalH = GH }
 	if not playerB then
@@ -3217,6 +3241,26 @@ Remotes.Get("EquipSkills").OnServerInvoke = function(player, cat, ids)
 	return SkillService.Equip(player, tostring(cat), ids)
 end
 
+Remotes.Get("EquipCosmetic").OnServerEvent:Connect(function(player, kind, id)
+	kind = tostring(kind or "")
+	id = tostring(id or "")
+	if kind ~= "Celebration" then
+		return
+	end
+	local data = PlayerDataService.Get(player)
+	if not data then
+		return
+	end
+	data.Equipped = data.Equipped or {}
+	if id == "" or id == "default" then
+		data.Equipped[kind] = nil
+		return
+	end
+	if data.Owned and data.Owned[id] then
+		data.Equipped[kind] = id
+	end
+end)
+
 -- ===== Phase 5: battle pass =====
 Remotes.Get("ClaimBPReward").OnServerInvoke = function(player, level, track)
 	return BattlePassService.Claim(player, tonumber(level), tostring(track))
@@ -3353,6 +3397,8 @@ local function endMatch()
 	end
 	local m = match
 	match = nil
+	local player = m.Player
+	local rating = player and StatsService.EndMatch(player) or nil
 
 	AIService.Clear()
 	BallService.ResetTo(Vector3.new(0, 3, 0))
@@ -3368,9 +3414,9 @@ local function endMatch()
 		Half = m.Half,
 		Motm = (m.PlayerGoals or 0) > 0 and (player.Name .. " (" .. m.PlayerGoals .. ")") or "—",
 		Scorer = m.Scorer or "",
+		Rating = rating,
 	})
 
-	local player = m.Player
 	if player and player.Parent then
 		local result = "draw"
 		if m.Home > m.Away then result = "win"
@@ -3598,6 +3644,7 @@ function MatchService.Start(player, mode, diff)
 
 	AIService.Init(pitchFolder())
 	AIService.SpawnAll(Config.AIDifficulty[diff])
+	StatsService.BeginMatch(player)
 
 	match = {
 		Mode = mode,
@@ -3903,7 +3950,7 @@ finish = function()
 	if won then
 		QuestService.Progress(s.Player, "win", 1)
 	end
-	Remotes.Get("PenaltyState"):FireClient(s.Player, { Active = false, You = s.You, CPU = s.CPU, Won = won })
+	Remotes.Get("PenaltyState"):FireClient(s.Player, { Active = false, You = s.You, CPU = s.CPU, Won = won, Rating = StatsService.EndMatch(s.Player) })
 	Remotes.Get("Notify"):FireClient(s.Player, won and ("Shootout won " .. s.You .. "-" .. s.CPU) or ("Shootout lost " .. s.You .. "-" .. s.CPU))
 	if s.Keeper then s.Keeper:Destroy() end
 	if s.Actor then s.Actor:Destroy() end
@@ -3936,6 +3983,7 @@ function PenaltyService.Start(player, role)
 	shootout.Actor.CFrame = CFrame.new(spotX - gs * 4, 2.4, 0)
 	shootout.Actor.Transparency = 0.35
 
+	StatsService.BeginMatch(player)
 	tpPlayer(spotX - gs * 4, 0)
 	shootout.Round = 0
 	nextRound()
@@ -4429,6 +4477,7 @@ function ProgressionService.GetSnapshot(player)
 		PremiumPass = data.PremiumPass,
 		ClaimedBP = data.ClaimedBP,
 		Owned = data.Owned,
+		Equipped = data.Equipped,
 	}
 end
 
@@ -5558,6 +5607,52 @@ function StatsService.CheckWinMilestone(player: Player)
 	end
 end
 
+-- ---------- per-match event counters (post-match rating) ----------
+local matchEvents = {} -- [player] = { Shots, Passes, Tackles, Saves, Skills, GoalsBase }
+
+function StatsService.BeginMatch(player: Player)
+	local data = PlayerDataService.Get(player)
+	matchEvents[player] = {
+		Shots = 0, Passes = 0, Tackles = 0, Saves = 0, Skills = 0,
+		GoalsBase = data and data.Stats.Goals or 0,
+	}
+end
+
+function StatsService.Record(player: Player, key: string)
+	local m = matchEvents[player]
+	if m then
+		m[key] = (m[key] or 0) + 1
+	end
+end
+
+function StatsService.MatchRating(player: Player): number?
+	local m = matchEvents[player]
+	local data = PlayerDataService.Get(player)
+	if not (m and data) then
+		return nil
+	end
+	local goals = math.max(0, (data.Stats.Goals or 0) - (m.GoalsBase or 0))
+	local g = function(k) return m[k] or 0 end
+	local score
+	if StatsService.IsKeeper(player) then
+		score = 6 + g("Saves") * 0.5 + g("Passes") * 0.05
+	else
+		score = 6 + goals * 1.2 + g("Shots") * 0.15 + g("Passes") * 0.06
+			+ g("Tackles") * 0.1 + g("Skills") * 0.15
+	end
+	return math.clamp(math.floor(score * 10 + 0.5) / 10, 1, 10)
+end
+
+function StatsService.EndMatch(player: Player): number?
+	local rating = StatsService.MatchRating(player)
+	matchEvents[player] = nil
+	return rating
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	matchEvents[player] = nil
+end)
+
 -- Stamina loop: sprint stance drains, everything else regens.
 local staminaClock = 0
 function StatsService.Init()
@@ -6645,7 +6740,15 @@ local function releaseCamera()
 	restoreCamera = nil
 end
 
-function GoalCelebration.Play(scorerName: string, duration: number)
+local CELEBRATION_PALETTES = {
+	cel_spark = { Color3.fromRGB(255, 140, 0), Color3.fromRGB(255, 220, 60), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 60, 0) },
+	cel_dance = { Color3.fromRGB(200, 60, 255), Color3.fromRGB(60, 200, 255), Color3.fromRGB(255, 80, 160), Colors.Gold },
+	cel_pyro = { Color3.fromRGB(255, 80, 0), Color3.fromRGB(255, 160, 0), Color3.fromRGB(120, 0, 0), Colors.Gold },
+	cel_comet = { Color3.fromRGB(120, 200, 255), Colors.Sky, Colors.White, Color3.fromRGB(60, 120, 255) },
+	cel_festival = { Colors.Pink, Colors.Gold, Colors.Sky, Colors.Pitch },
+}
+
+function GoalCelebration.Play(scorerName: string, duration: number, style: string?)
 	if active then
 		return
 	end
@@ -6658,7 +6761,8 @@ function GoalCelebration.Play(scorerName: string, duration: number)
 		DisplayOrder = 30,
 	}, PlayerGui)
 
-	local palette = { Colors.Pitch, Colors.Sky, Colors.Gold, Colors.Pink }
+	local styleId = style and tostring(style):gsub("^celebration_", "") or ""
+	local palette = CELEBRATION_PALETTES[styleId] or { Colors.Pitch, Colors.Sky, Colors.Gold, Colors.Pink }
 	for _ = 1, 80 do
 		local x = math.random()
 		local piece = make("Frame", {
@@ -7362,6 +7466,9 @@ local function showScreen(name)
 	for k, frame in pairs(refs.screens) do
 		frame.Visible = (k == name)
 	end
+	if name == "Settings" and refs.refreshSettings then
+		refs.refreshSettings()
+	end
 end
 
 local function toast(text)
@@ -7382,6 +7489,21 @@ local function refreshProfile()
 	local need = math.max(1, data.XPToNext)
 	refs.xpFill.Size = UDim2.new(math.clamp(data.XP / need, 0, 1), 0, 1, 0)
 	refs.xpText.Text = data.Level >= data.MaxLevel and "MAX LEVEL" or (data.XP .. " / " .. need .. " XP")
+	if refs.profileStats then
+		local s6 = data.Stats6
+		if type(s6) == "table" then
+			local top = {}
+			for k, v in pairs(s6) do
+				table.insert(top, { k = k, v = v })
+			end
+			table.sort(top, function(a, b) return a.v > b.v end)
+			local parts = { "OVR " .. tostring(data.OVR or "?") .. "  " .. tostring(data.Position or "") }
+			for i = 1, math.min(3, #top) do
+				parts[#parts + 1] = top[i].k .. " " .. top[i].v
+			end
+			refs.profileStats.Text = table.concat(parts, "   ")
+		end
+	end
 	if refs.renderSkills then
 		refs.renderSkills()
 	end
@@ -7531,6 +7653,10 @@ local function buildMenu()
 	refs.profileDiamonds = label(card, "DIAMONDS: 0", 16, C.Blue, Enum.Font.GothamBold, {
 		Size = UDim2.new(1, -32, 0, 22),
 		Position = UDim2.new(0, 16, 0, 122),
+	})
+	refs.profileStats = label(card, "", 11, C.Text, Enum.Font.Gotham, {
+		Size = UDim2.new(1, -32, 0, 20),
+		Position = UDim2.new(0, 16, 0, 146),
 	})
 
 	-- Menu buttons
@@ -8352,7 +8478,7 @@ local function buildSettings()
 	refs.screens.Settings = f
 
 	local card = inst("Frame", {
-		Size = UDim2.new(0, 420, 0, 280),
+		Size = UDim2.new(0, 420, 0, 320),
 		Position = UDim2.new(0.5, 0, 0.5, 0),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = C.Panel,
@@ -8385,6 +8511,48 @@ local function buildSettings()
 	end
 	toggle("Music", 80, function() return musicOn end, function(v) musicOn = v end)
 	toggle("Sound Effects", 140, function() return sfxOn end, function(v) sfxOn = v end)
+
+	-- Celebration picker: cycles owned celebration cosmetics (BP rewards).
+	local celOptions = { "default" }
+	local celIndex = 1
+	local celBtn = button(card, "", C.PanelLight)
+	celBtn.Size = UDim2.new(0, 220, 0, 36)
+	celBtn.Position = UDim2.new(1, -260, 0, 200)
+	local function refreshCelOptions()
+		table.clear(celOptions)
+		celOptions[1] = "default"
+		if data and data.Owned then
+			for key in pairs(data.Owned) do
+				if type(key) == "string" and key:sub(1, 12) == "celebration_" then
+					table.insert(celOptions, key)
+				end
+			end
+		end
+		table.sort(celOptions)
+		celIndex = 1
+		local equippedCel = data and data.Equipped and data.Equipped.Celebration
+		for i, id in ipairs(celOptions) do
+			if id == equippedCel then
+				celIndex = i
+				break
+			end
+		end
+		local id = celOptions[celIndex]
+		celBtn.Text = "CEL: " .. (id == "default" and "DEFAULT" or string.upper(id:gsub("celebration_", ""):gsub("_", " ")))
+	end
+	refreshCelOptions()
+	refs.refreshSettings = refreshCelOptions
+	celBtn.MouseButton1Click:Connect(function()
+		celIndex = celIndex % #celOptions + 1
+		local id = celOptions[celIndex]
+		Remotes.Get("EquipCosmetic"):FireServer("Celebration", id)
+		if data then
+			data.Equipped = data.Equipped or {}
+			data.Equipped.Celebration = (id == "default") and nil or id
+		end
+		local cur = celOptions[celIndex]
+		celBtn.Text = "CEL: " .. (cur == "default" and "DEFAULT" or string.upper(cur:gsub("celebration_", ""):gsub("_", " ")))
+	end)
 
 	local back = button(card, "BACK", C.PanelLight)
 	back.Size = UDim2.new(0, 140, 0, 44)
@@ -8518,6 +8686,11 @@ local function buildMatchHUD()
 		Position = UDim2.new(0, 0, 0, 72),
 		TextXAlignment = Enum.TextXAlignment.Center,
 	})
+	refs.resultRating = label(res, "", 20, C.Blue, Enum.Font.GothamBold, {
+		Size = UDim2.new(1, 0, 0, 30),
+		Position = UDim2.new(0, 0, 0, 112),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
 	local rematch = button(res, "REMATCH", C.Accent)
 	rematch.Size = UDim2.new(0, 160, 0, 46)
 	rematch.Position = UDim2.new(0.5, -170, 1, -64)
@@ -8607,7 +8780,7 @@ function UIController.Init(tutorial)
 				refs.matchStatus.Text = "HALF TIME"
 			elseif state.Phase == "GoalPause" then
 				refs.matchStatus.Text = "GOAL!"
-				GoalCelebration.Play(state.Scorer or "", 4)
+				GoalCelebration.Play(state.Scorer or "", 4, data and data.Equipped and data.Equipped.Celebration or nil)
 			elseif state.Phase == "GoldenGoal" then
 				refs.matchStatus.Text = "GOLDEN GOAL"
 			elseif state.Phase == "Restart" then
@@ -8618,6 +8791,7 @@ function UIController.Init(tutorial)
 					refs.resultTitle.Text = "FULL TIME"
 					refs.resultScore.Text = state.Home .. " - " .. state.Away
 						.. (state.Motm and state.Motm ~= "" and ("   MOTM: " .. state.Motm) or "")
+					refs.resultRating.Text = state.Rating and string.format("MATCH RATING: %.1f", state.Rating) or ""
 					refs.resultPanel.Visible = true
 				end
 			else

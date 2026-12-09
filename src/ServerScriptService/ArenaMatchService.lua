@@ -143,10 +143,12 @@ local function endMatch()
 	AIService.Clear()
 	BallService.ResetTo(Vector3.new(FIELD.cx, 3, 0))
 
+	local rating = m.Player and StatsService.EndMatch(m.Player) or nil
 	Remotes.Get("MatchState"):FireAllClients({
 		Active = true, Mode = m.Mode, Phase = "FullTime",
 		Home = m.Home, Away = m.Away, TimeLeft = 0, Half = 1,
 		Winner = (m.Home > m.Away and "Home") or (m.Away > m.Home and "Away") or "Draw",
+		Rating = rating,
 	})
 
 	local player = m.Player
@@ -342,6 +344,7 @@ function ArenaMatchService.Start(player: Player, mode: string, diff: string): an
 	}
 
 	AIService.Init(arena :: Folder)
+	StatsService.BeginMatch(player)
 	-- Home side: the player takes the last slot; bots fill the rest.
 	local homes = squad.homes
 	for i = 1, #squad.roles - 1 do

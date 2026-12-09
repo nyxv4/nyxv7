@@ -81,7 +81,15 @@ local function releaseCamera()
 	restoreCamera = nil
 end
 
-function GoalCelebration.Play(scorerName: string, duration: number)
+local CELEBRATION_PALETTES = {
+	cel_spark = { Color3.fromRGB(255, 140, 0), Color3.fromRGB(255, 220, 60), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 60, 0) },
+	cel_dance = { Color3.fromRGB(200, 60, 255), Color3.fromRGB(60, 200, 255), Color3.fromRGB(255, 80, 160), Colors.Gold },
+	cel_pyro = { Color3.fromRGB(255, 80, 0), Color3.fromRGB(255, 160, 0), Color3.fromRGB(120, 0, 0), Colors.Gold },
+	cel_comet = { Color3.fromRGB(120, 200, 255), Colors.Sky, Colors.White, Color3.fromRGB(60, 120, 255) },
+	cel_festival = { Colors.Pink, Colors.Gold, Colors.Sky, Colors.Pitch },
+}
+
+function GoalCelebration.Play(scorerName: string, duration: number, style: string?)
 	if active then
 		return
 	end
@@ -94,7 +102,8 @@ function GoalCelebration.Play(scorerName: string, duration: number)
 		DisplayOrder = 30,
 	}, PlayerGui)
 
-	local palette = { Colors.Pitch, Colors.Sky, Colors.Gold, Colors.Pink }
+	local styleId = style and tostring(style):gsub("^celebration_", "") or ""
+	local palette = CELEBRATION_PALETTES[styleId] or { Colors.Pitch, Colors.Sky, Colors.Gold, Colors.Pink }
 	for _ = 1, 80 do
 		local x = math.random()
 		local piece = make("Frame", {
