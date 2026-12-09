@@ -13,6 +13,7 @@ local Assets = require(ReplicatedStorage.Config:WaitForChild("Assets"))
 local BattlePass = require(ReplicatedStorage.Config:WaitForChild("BattlePass"))
 local MarketplaceService = game:GetService("MarketplaceService")
 local GoalCelebration = require(script.Parent.GoalCelebration)
+local PreMatchLoading = require(script.Parent.PreMatchLoadingController)
 
 local UIController = {}
 
@@ -464,22 +465,24 @@ local function buildModes()
 		play.MouseButton1Click:Connect(function()
 			if m.mode == "duel" then showScreen("Duel") return end
 			if m.mode == "penalty" then showScreen("Penalty") return end
-			play.Text = "ENTERING..."
-			play.Active = false
-			refs.lastMode = m.mode
-			task.spawn(function()
-				local ok, result = pcall(function()
-					return Remotes.Get("StartMatch"):InvokeServer(m.mode, refs.aiDiff)
+			if not PreMatchLoading.Play(m.mode, m.name, function()
+				play.Text = "ENTERING..."
+				play.Active = false
+				refs.lastMode = m.mode
+				task.spawn(function()
+					local ok, result = pcall(function()
+						return Remotes.Get("StartMatch"):InvokeServer(m.mode, refs.aiDiff)
+					end)
+					if ok and result and result.ok then
+						showScreen("Match")
+						refs.matchStatus.Text = "KICK OFF!"
+					else
+						play.Text = "PLAY"
+						play.Active = true
+						toast((result and result.reason) or "Could not start match")
+					end
 				end)
-				if ok and result and result.ok then
-					showScreen("Match")
-					refs.matchStatus.Text = "KICK OFF!"
-				else
-					play.Text = "PLAY"
-					play.Active = true
-					toast((result and result.reason) or "Could not start match")
-				end
-			end)
+			end) then return end
 		end)
 	end
 
@@ -559,27 +562,31 @@ local function buildDuelPanel()
 		local b = button(card, d[1], i == 2 and C.Accent or C.PanelLight)
 		b.Size = UDim2.new(0, 130, 0, 46); b.Position = UDim2.new(0, 20 + (i - 1) * 145, 0, 108)
 		b.MouseButton1Click:Connect(function()
-			b.Text = "..."
-			task.spawn(function()
-				local ok, r = pcall(function() return Remotes.Get("StartDuelAI"):InvokeServer(d[2]) end)
-				if ok and r and r.ok then showScreen("Match"); refs.matchStatus.Text = "DUEL!"
-				else b.Text = d[1]; toast((r and r.reason) or "Could not start") end
-			end)
+			if not PreMatchLoading.Play("duel", "1V1 DUEL", function()
+				b.Text = "..."
+				task.spawn(function()
+					local ok, r = pcall(function() return Remotes.Get("StartDuelAI"):InvokeServer(d[2]) end)
+					if ok and r and r.ok then showScreen("Match"); refs.matchStatus.Text = "DUEL!"
+					else b.Text = d[1]; toast((r and r.reason) or "Could not start") end
+				end)
+			end) then return end
 		end)
 	end
 	label(card, "FIND A REAL OPPONENT", 16, C.TextDim, Enum.Font.GothamBold, { Size = UDim2.new(1, 0, 0, 24), Position = UDim2.new(0, 0, 0, 180), TextXAlignment = Enum.TextXAlignment.Center })
 	local find = button(card, "FIND MATCH", C.Blue)
 	find.Size = UDim2.new(0, 200, 0, 50); find.Position = UDim2.new(0.5, -100, 0, 212)
 	find.MouseButton1Click:Connect(function()
-		find.Text = "SEARCHING..."
-		task.spawn(function()
-			local ok, r = pcall(function() return Remotes.Get("RequestQueue"):InvokeServer() end)
-			if ok and r and r.ok and r.matched then
-				showScreen("Match"); refs.matchStatus.Text = "MATCH FOUND!"
-			elseif not (ok and r and r.ok) then
-				find.Text = "FIND MATCH"; toast((r and r.reason) or "Queue error")
-			end
-		end)
+		if not PreMatchLoading.Play("duel", "1V1 DUEL", function()
+			find.Text = "SEARCHING..."
+			task.spawn(function()
+				local ok, r = pcall(function() return Remotes.Get("RequestQueue"):InvokeServer() end)
+				if ok and r and r.ok and r.matched then
+					showScreen("Match"); refs.matchStatus.Text = "MATCH FOUND!"
+				elseif not (ok and r and r.ok) then
+					find.Text = "FIND MATCH"; toast((r and r.reason) or "Queue error")
+				end
+			end)
+		end) then return end
 	end)
 	local cancel = button(card, "CANCEL SEARCH", C.PanelLight)
 	cancel.Size = UDim2.new(0, 140, 0, 36); cancel.Position = UDim2.new(0.5, -70, 0, 272)
@@ -594,22 +601,26 @@ local function buildPenaltyPanel()
 	local taker = button(card, "PENALTY TAKER", C.Accent)
 	taker.Size = UDim2.new(0, 200, 0, 60); taker.Position = UDim2.new(0.5, -210, 0, 130)
 	taker.MouseButton1Click:Connect(function()
-		taker.Text = "..."
-		task.spawn(function()
-			local ok, r = pcall(function() return Remotes.Get("PenaltyStart"):InvokeServer("taker") end)
-			if ok and r and r.ok then showScreen("Match"); refs.matchStatus.Text = "PENALTIES!"
-			else taker.Text = "PENALTY TAKER"; toast((r and r.reason) or "Could not start") end
-		end)
+		if not PreMatchLoading.Play("penalty", "PENALTY SHOOTOUT", function()
+			taker.Text = "..."
+			task.spawn(function()
+				local ok, r = pcall(function() return Remotes.Get("PenaltyStart"):InvokeServer("taker") end)
+				if ok and r and r.ok then showScreen("Match"); refs.matchStatus.Text = "PENALTIES!"
+				else taker.Text = "PENALTY TAKER"; toast((r and r.reason) or "Could not start") end
+			end)
+		end) then return end
 	end)
 	local keeper = button(card, "GOALKEEPER", C.Blue)
 	keeper.Size = UDim2.new(0, 200, 0, 60); keeper.Position = UDim2.new(0.5, 10, 0, 130)
 	keeper.MouseButton1Click:Connect(function()
-		keeper.Text = "..."
-		task.spawn(function()
-			local ok, r = pcall(function() return Remotes.Get("PenaltyStart"):InvokeServer("keeper") end)
-			if ok and r and r.ok then showScreen("Match"); refs.matchStatus.Text = "PENALTIES!"
-			else keeper.Text = "GOALKEEPER"; toast((r and r.reason) or "Could not start") end
-		end)
+		if not PreMatchLoading.Play("penalty", "PENALTY SHOOTOUT", function()
+			keeper.Text = "..."
+			task.spawn(function()
+				local ok, r = pcall(function() return Remotes.Get("PenaltyStart"):InvokeServer("keeper") end)
+				if ok and r and r.ok then showScreen("Match"); refs.matchStatus.Text = "PENALTIES!"
+				else keeper.Text = "GOALKEEPER"; toast((r and r.reason) or "Could not start") end
+			end)
+		end) then return end
 	end)
 	label(card, "Taker: aim with mouse, press R to shoot.\nKeeper: A = dive left, D = dive right, W = stay.", 15, C.TextDim, Enum.Font.Gotham, {
 		Size = UDim2.new(1, -40, 0, 70), Position = UDim2.new(0, 20, 0, 220), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center,
@@ -634,17 +645,19 @@ local function buildTraining()
 		b.Size = UDim2.new(0, 200, 0, 44)
 		b.Position = UDim2.new(0.5, i % 2 == 1 and -210 or 10, 0, 100 + math.floor((i - 1) / 2) * 54)
 		b.MouseButton1Click:Connect(function()
-			b.Text = "..."
-			task.spawn(function()
-				local ok, r = pcall(function() return Remotes.Get("Training"):InvokeServer(d[2]) end)
-				if ok and r and r.ok then
-					showScreen("Match")
-					refs.matchStatus.Text = "TRAINING — " .. d[1]
-				else
-					b.Text = d[1]
-					toast((r and r.reason) or "Could not start drill")
-				end
-			end)
+			if not PreMatchLoading.Play("training", d[1], function()
+				b.Text = "..."
+				task.spawn(function()
+					local ok, r = pcall(function() return Remotes.Get("Training"):InvokeServer(d[2]) end)
+					if ok and r and r.ok then
+						showScreen("Match")
+						refs.matchStatus.Text = "TRAINING — " .. d[1]
+					else
+						b.Text = d[1]
+						toast((r and r.reason) or "Could not start drill")
+					end
+				end)
+			end) then return end
 		end)
 	end
 	local stop = button(card, "STOP TRAINING", Color3.fromRGB(180, 60, 60))
@@ -1331,14 +1344,16 @@ local function buildMatchHUD()
 	rematch.Position = UDim2.new(0.5, -170, 1, -64)
 	rematch.MouseButton1Click:Connect(function()
 		res.Visible = false
-		task.spawn(function()
-			local ok, r = pcall(function()
-				return Remotes.Get("StartMatch"):InvokeServer(refs.lastMode or "11v11", refs.aiDiff or "Medium")
+		if not PreMatchLoading.Play("11v11", "REMATCH", function()
+			task.spawn(function()
+				local ok, r = pcall(function()
+					return Remotes.Get("StartMatch"):InvokeServer(refs.lastMode or "11v11", refs.aiDiff or "Medium")
+				end)
+				if not (ok and r and r.ok) then
+					toast((r and r.reason) or "Could not rematch")
+				end
 			end)
-			if not (ok and r and r.ok) then
-				toast((r and r.reason) or "Could not rematch")
-			end
-		end)
+		end) then return end
 	end)
 	local toMenu = button(res, "MENU", C.PanelLight)
 	toMenu.Size = UDim2.new(0, 160, 0, 46)

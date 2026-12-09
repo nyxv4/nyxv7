@@ -16,6 +16,7 @@ s/require\(ReplicatedStorage\.Config:WaitForChild\("BattlePass"\)\)/BattlePass/g
 s/require\(ReplicatedStorage\.Config\)/Config/g
 s/require\(ReplicatedStorage\.RemoteDefs\)/Remotes/g
 s/require\(script\.Parent\.GoalCelebration\)/GoalCelebration/g
+s/require\(script\.Parent\.PreMatchLoadingController\)/PreMatchLoading/g
 s/require\(Controllers\.([A-Za-z]+)\)/\1/g
 SEDEOF
 
@@ -28,6 +29,7 @@ SEDEOF
 		echo "local $n = (function()"; cat "src/ReplicatedStorage/$f"; echo 'end)()'
 	done
 	echo 'local GoalCelebration = { Play = function() end }'
+	echo 'local PreMatchLoading = { Play = function() return true end, IsActive = function() return false end }'
 	echo 'local TutorialController = { Start = function() end, NoteAction = function() end }'
 	echo 'local PlayerCard = { reveal = function() end }'
 	for pair in "ControlsController:ControlsController.lua" "PenaltyController:PenaltyController.lua" "DribbleAnimator:DribbleAnimator.lua" "UIController:UIController.lua"; do
