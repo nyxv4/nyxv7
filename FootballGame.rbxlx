@@ -8692,9 +8692,24 @@ function UIController.Init(tutorial)
 		end
 	end)
 
-	-- Initial routing
+	-- Initial routing. Never leave the player on a blank screen: if the
+	-- server data call doesn't answer in time (server script still starting
+	-- or a remote handler missing), fall back to a local snapshot so the
+	-- menu still appears.
 	task.spawn(function()
-		fetchData()
+		local done = false
+		task.spawn(function()
+			fetchData()
+			done = true
+		end)
+		local waited = 0
+		while not done and waited < 8 do
+			task.wait(0.1)
+			waited += 0.1
+		end
+		if not done then
+			data = { Level = 1, XP = 0, XPToNext = 90, MaxLevel = 100, Diamonds = 0, TutorialChoice = "no", TutorialDone = true }
+		end
 		refreshProfile()
 		if data.TutorialChoice == nil then
 			showScreen("Welcome")
