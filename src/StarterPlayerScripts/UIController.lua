@@ -12,6 +12,13 @@ local Skills = require(ReplicatedStorage.Config:WaitForChild("Skills"))
 local Assets = require(ReplicatedStorage.Config:WaitForChild("Assets"))
 local BattlePass = require(ReplicatedStorage.Config:WaitForChild("BattlePass"))
 local MarketplaceService = game:GetService("MarketplaceService")
+-- Sibling modules live in PlayerScripts; WaitForChild gives a clear error
+-- if a stale place file is missing one instead of a bare indexing failure.
+local function checkSibling(name)
+	assert(script.Parent:WaitForChild(name, 10), name .. " ModuleScript is missing from PlayerScripts")
+end
+checkSibling("GoalCelebration")
+checkSibling("PreMatchLoadingController")
 local GoalCelebration = require(script.Parent.GoalCelebration)
 local PreMatchLoading = require(script.Parent.PreMatchLoadingController)
 

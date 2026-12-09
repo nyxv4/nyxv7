@@ -31,6 +31,18 @@ local ok, err = pcall(function()
 	local Controllers = script.Parent
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+	-- Controllers are sibling ModuleScripts in PlayerScripts. WaitForChild
+	-- with a timeout gives a clear error if a stale place file is missing one.
+	local function checkController(name)
+		assert(Controllers:WaitForChild(name, 10), name .. " ModuleScript is missing from PlayerScripts")
+	end
+	checkController("UIController")
+	checkController("ControlsController")
+	checkController("TutorialController")
+	checkController("PenaltyController")
+	checkController("DribbleAnimator")
+	checkController("PlayerCard")
+
 	local UIController = require(Controllers.UIController)
 	local ControlsController = require(Controllers.ControlsController)
 	local TutorialController = require(Controllers.TutorialController)
