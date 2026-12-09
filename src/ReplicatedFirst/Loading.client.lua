@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local TITLE = "FOOTBALL"
-local MIN_SECONDS = 4
+local LOAD_SECONDS = 10
 local MAX_PRELOAD_SECONDS = 15
 local TIPS = {
 	"Hold the shoot key longer for a more powerful shot.",
@@ -104,8 +104,14 @@ local track = make("Frame", {
 round(track, 0.5)
 local fill = make("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.new(1, 1, 1) }, track)
 round(fill, 0.5)
-make("UIGradient", {
-	Color = ColorSequence.new(Color3.fromRGB(80, 255, 200), Color3.fromRGB(255, 214, 70)),
+local fillGradient = make("UIGradient", {
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(80, 255, 200)),
+		ColorSequenceKeypoint.new(0.45, Color3.fromRGB(150, 255, 220)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.65, Color3.fromRGB(150, 255, 220)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 255, 200)),
+	}),
 }, fill)
 
 local function label(y: number, height: number): TextLabel
@@ -119,20 +125,44 @@ local status = label(0.81, 0.035)
 local tip = label(0.91, 0.04)
 
 local started = os.clock()
-local animation = RunService.RenderStepped:Connect(function()
+local preloadDone = false
+local shownProgress = 0
+
+local function stageText(p: number): string
+	if p < 0.3 then
+		return "Preparing the pitch"
+	elseif p < 0.6 then
+		return "Loading players"
+	elseif p < 0.9 then
+		return "Warming up"
+	end
+	return "Almost there"
+end
+
+local animation = RunService.RenderStepped:Connect(function(dt)
 	local t = os.clock() - started
 	ball.Rotation = (t * 220) % 360
 	ball.Position = UDim2.new(0.5, 0, 0.52, -math.abs(math.sin(t * 4)) * 45)
 	titleGradient.Offset = Vector2.new(math.sin(t * 1.5) * 0.35, 0)
 	tip.Text = TIPS[math.floor(t / 3) % #TIPS + 1]
+
+	-- Smooth 0 -> 100 over LOAD_SECONDS; hold at 99% if preload is still running.
+	local timed = math.clamp(t / LOAD_SECONDS, 0, 1)
+	timed = 1 - (1 - timed) * (1 - timed) -- ease-out: quick start, gentle finish
+	local goal = timed
+	if not preloadDone and timed >= 1 then
+		goal = 0.99
+	end
+	shownProgress += (goal - shownProgress) * math.min(1, dt * 5)
+	if goal >= 1 and shownProgress > 0.995 then
+		shownProgress = 1
+	end
+	fill.Size = UDim2.fromScale(shownProgress, 1)
+	fillGradient.Offset = Vector2.new(math.sin(t * 2.2) * 0.35, 0)
+	local pct = math.floor(shownProgress * 100 + 0.5)
+	status.Text = string.format("%s  %d%%", stageText(shownProgress), pct)
 end)
 
-local function setProgress(alpha: number)
-	status.Text = `Loading {math.floor(alpha * 100)}%`
-	TweenService:Create(fill, TweenInfo.new(0.2), { Size = UDim2.fromScale(alpha, 1) }):Play()
-end
-
-setProgress(0)
 if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
@@ -150,11 +180,14 @@ for first = 1, #assets, 20 do
 	if not ok then
 		warn("Preload failed:", err)
 	end
-	setProgress(math.min(first + 19, #assets) / #assets)
 end
-setProgress(1)
+preloadDone = true
 
-task.wait(math.max(0.5, MIN_SECONDS - (os.clock() - started)))
+-- Hold until the full LOAD_SECONDS has elapsed, settle at 100%, then fade.
+task.wait(math.max(0, LOAD_SECONDS - (os.clock() - started)))
+shownProgress = 1
+fill.Size = UDim2.fromScale(1, 1)
+status.Text = "Ready  100%"
 local fade = TweenService:Create(root, TweenInfo.new(0.7), { GroupTransparency = 1 })
 fade:Play()
 fade.Completed:Wait()
