@@ -27,6 +27,7 @@ local C = {
 	Text = Color3.fromRGB(235, 240, 248),
 	TextDim = Color3.fromRGB(150, 160, 175),
 	Gold = Color3.fromRGB(240, 190, 60),
+	Cyan = Color3.fromRGB(90, 200, 255),
 }
 
 local gui
@@ -34,8 +35,19 @@ local data = nil
 local state = "Loading"
 local tutorialCtl = nil
 
+-- Six-attribute keys differ for keepers.
+local OUTFIELD_STATS = { "PAC", "SHO", "PAS", "DRI", "DEF", "PHY" }
+local KEEPER_STATS = { "DIV", "HAN", "KIC", "REF", "SPD", "POS" }
+
+local function statKeys()
+	local pos = data and data.Position
+	local info = pos and Config.Positions[pos]
+	return (info and info.keeper) and KEEPER_STATS or OUTFIELD_STATS
+end
+
 local refs = {}
 local showNotice -- forward declaration (used by menu buttons)
+local refreshProfilePage -- forward declaration (used by showScreen/refreshProfile)
 
 local function inst(className, props, parent)
 	local i = Instance.new(className)
@@ -102,8 +114,16 @@ local function showScreen(name)
 	for k, frame in pairs(refs.screens) do
 		frame.Visible = (k == name)
 	end
+	-- The hub backdrop owns the whole viewport; the 3D world must show
+	-- through only while an actual match is on screen.
+	if refs.backdrop then
+		refs.backdrop.Enabled = (name ~= "Match")
+	end
 	if name == "Settings" and refs.refreshSettings then
 		refs.refreshSettings()
+	end
+	if name == "Profile" and refreshProfilePage then
+		refreshProfilePage()
 	end
 end
 
@@ -115,33 +135,74 @@ local function toast(text)
 	end)
 end
 
+local function refreshStatTiles(tiles)
+	if not (data and tiles) then
+		return
+	end
+	local keys = statKeys()
+	local s6 = data.Stats6 or {}
+	for i, tile in ipairs(tiles) do
+		local k = keys[i]
+		if k then
+			tile.k.Text = k
+			tile.v.Text = tostring(s6[k] or "—")
+		else
+			tile.k.Text = ""
+			tile.v.Text = ""
+		end
+	end
+end
+
 local function refreshProfile()
 	if not data then
 		return
 	end
-	refs.profileLevel.Text = "LEVEL " .. data.Level
+	refs.profileLevel.Text = "LEVEL " .. tostring(data.Level)
 	refs.profileName.Text = player.DisplayName
-	refs.profileDiamonds.Text = "DIAMONDS: " .. data.Diamonds
-	local need = math.max(1, data.XPToNext)
-	refs.xpFill.Size = UDim2.new(math.clamp(data.XP / need, 0, 1), 0, 1, 0)
-	refs.xpText.Text = data.Level >= data.MaxLevel and "MAX LEVEL" or (data.XP .. " / " .. need .. " XP")
-	if refs.profileStats then
-		local s6 = data.Stats6
-		if type(s6) == "table" then
-			local top = {}
-			for k, v in pairs(s6) do
-				table.insert(top, { k = k, v = v })
-			end
-			table.sort(top, function(a, b) return a.v > b.v end)
-			local parts = { "OVR " .. tostring(data.OVR or "?") .. "  " .. tostring(data.Position or "") }
-			for i = 1, math.min(3, #top) do
-				parts[#parts + 1] = top[i].k .. " " .. top[i].v
-			end
-			refs.profileStats.Text = table.concat(parts, "   ")
+	if refs.profileOvr then refs.profileOvr.Text = tostring(data.OVR or "?") end
+	if refs.profilePos then refs.profilePos.Text = tostring(data.Position or "—") end
+	refreshStatTiles(refs.statTiles)
+	local d = tonumber(data.Diamonds) or 0
+	if refs.diamondsText then
+		if refs.lastDiamonds and d ~= refs.lastDiamonds and refs.diamondChip then
+			-- brief pulse on real balance changes only
+			local chip = refs.diamondChip
+			local base = chip.Size
+			chip.Size = UDim2.new(base.X.Scale, base.X.Offset + 8, base.Y.Scale, base.Y.Offset + 4)
+			task.delay(0.15, function()
+				if chip.Parent then chip.Size = base end
+			end)
 		end
+		refs.lastDiamonds = d
+		refs.diamondsText.Text = tostring(d)
 	end
+	local need = math.max(1, data.XPToNext or 1)
+	refs.xpFill.Size = UDim2.new(math.clamp((data.XP or 0) / need, 0, 1), 0, 1, 0)
+	refs.xpText.Text = data.Level >= data.MaxLevel and "MAX LEVEL" or ((data.XP or 0) .. " / " .. need .. " XP")
+	for _, fn in ipairs(refs.miniCards or {}) do
+		fn()
+	end
+	refreshProfilePage()
 	if refs.renderSkills then
 		refs.renderSkills()
+	end
+end
+
+refreshProfilePage = function()
+	if not (data and refs.pfOvr) then
+		return
+	end
+	refs.pfName.Text = player.DisplayName
+	refs.pfLevel.Text = "LEVEL " .. tostring(data.Level)
+	refs.pfOvr.Text = tostring(data.OVR or "?")
+	refs.pfPos.Text = tostring(data.Position or "—")
+	refreshStatTiles(refs.pfStatTiles)
+	local s = data.Stats or {}
+	if refs.pfCareer then
+		for key, tile in pairs(refs.pfCareer) do
+			local field = ({ MATCHES = "Matches", WINS = "Wins", LOSSES = "Losses", GOALS = "Goals", ASSISTS = "Assists", SAVES = "Saves" })[key]
+			tile.Text = tostring(s[field] or 0)
+		end
 	end
 end
 
@@ -218,136 +279,513 @@ local function buildWelcome()
 	end)
 end
 
+-- Original 2D football graphic: white sphere, dark panel patches.
+local function makeBallIcon(parent, diameter)
+	local ball = inst("Frame", {
+		Size = UDim2.fromOffset(diameter, diameter),
+		BackgroundColor3 = Color3.fromRGB(245, 247, 252),
+		BorderSizePixel = 0,
+	}, parent)
+	corner(ball, diameter // 2)
+	inst("UIGradient", {
+		Rotation = 45,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(228, 233, 244)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(196, 205, 224)),
+		}),
+	}, ball)
+	local patchColor = Color3.fromRGB(28, 32, 42)
+	local patchSize = diameter * 0.16
+	-- centre pentagon (rotated square reads as a panel at this size)
+	local centre = inst("Frame", {
+		Size = UDim2.fromOffset(patchSize * 1.35, patchSize * 1.35),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundColor3 = patchColor,
+		BorderSizePixel = 0,
+		Rotation = 45,
+	}, ball)
+	corner(centre, 4)
+	-- ring of six patches
+	for i = 0, 5 do
+		local a = math.rad(i * 60 - 90)
+		local p = inst("Frame", {
+			Size = UDim2.fromOffset(patchSize, patchSize),
+			Position = UDim2.fromScale(0.5 + math.cos(a) * 0.34, 0.5 + math.sin(a) * 0.34),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = patchColor,
+			BorderSizePixel = 0,
+			Rotation = a * 57.3,
+		}, ball)
+		corner(p, patchSize // 2)
+	end
+	return ball
+end
+
+-- Diamond currency icon: a rotated square with a facet line, original art.
+local function makeDiamondIcon(parent, size)
+	local d = inst("Frame", {
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = C.Cyan,
+		BorderSizePixel = 0,
+		Rotation = 45,
+	}, parent)
+	inst("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(140, 230, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(40, 140, 230)),
+		}),
+	}, d)
+	inst("Frame", {
+		Size = UDim2.new(1, 0, 0, 2),
+		Position = UDim2.fromScale(0, 0.5),
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = Color3.fromRGB(220, 250, 255),
+		BackgroundTransparency = 0.4,
+		BorderSizePixel = 0,
+		Rotation = 45,
+	}, d)
+	return d
+end
+
+local function navItem(parent, x, y, w, h, labelText, color, onClick)
+	local b = button(parent, "", color)
+	b.Size = UDim2.new(0, w, 0, h)
+	b.Position = UDim2.new(0, x, 0, y)
+	b.Text = ""
+	local bar = inst("Frame", {
+		Size = UDim2.new(0, 4, 0.62, 0),
+		Position = UDim2.new(0, 8, 0.19, 0),
+		BackgroundColor3 = C.Gold,
+		BorderSizePixel = 0,
+	}, b)
+	corner(bar, 2)
+	label(b, labelText, 15, C.Text, Enum.Font.GothamBold, {
+		Size = UDim2.new(1, -26, 1, 0),
+		Position = UDim2.new(0, 20, 0, 0),
+	})
+	b.MouseButton1Click:Connect(onClick)
+	return b
+end
+
 local function buildMenu()
 	local f = inst("Frame", {
 		Size = UDim2.new(1, 0, 1, 0),
-		BackgroundColor3 = C.Bg,
+		BackgroundTransparency = 1, -- HubBackdrop supplies the background
 		Visible = false,
 	}, gui)
 	refs.screens.Menu = f
 
-	-- Left panel
-	local panel = inst("Frame", {
-		Size = UDim2.new(0, 360, 1, 0),
-		BackgroundColor3 = C.Panel,
+	-- ===== Top header =====
+	local header = inst("Frame", {
+		Size = UDim2.new(1, 0, 0, 64),
+		BackgroundColor3 = Color3.fromRGB(10, 16, 34),
+		BackgroundTransparency = 0.15,
 	}, f)
-	stroke(panel, C.PanelLight)
-
-	label(panel, "AIRJUGGLERS FC", 30, C.Accent, Enum.Font.GothamBlack, {
-		Size = UDim2.new(1, 0, 0, 56),
-		Position = UDim2.new(0, 0, 0, 28),
-		TextXAlignment = Enum.TextXAlignment.Center,
+	inst("Frame", {
+		Size = UDim2.new(1, 0, 0, 2),
+		Position = UDim2.new(0, 0, 1, -2),
+		BackgroundColor3 = C.Blue,
+		BackgroundTransparency = 0.4,
+		BorderSizePixel = 0,
+	}, header)
+	label(header, "AIRJUGGLERS FC", 26, C.Accent, Enum.Font.GothamBlack, {
+		Size = UDim2.new(0, 320, 1, 0),
+		Position = UDim2.new(0, 28, 0, 0),
+	})
+	label(header, "TRAIN. COMPETE. DOMINATE.", 12, C.TextDim, Enum.Font.Gotham, {
+		Size = UDim2.new(0, 320, 0, 18),
+		Position = UDim2.new(0, 30, 0, 44),
 	})
 
-	-- Profile card
+	-- Diamond balance chip, top centre.
+	local chip = inst("Frame", {
+		Size = UDim2.new(0, 170, 0, 44),
+		Position = UDim2.new(0.5, -85, 0, 10),
+		BackgroundColor3 = Color3.fromRGB(14, 24, 48),
+	}, header)
+	refs.diamondChip = chip
+	corner(chip, 22)
+	stroke(chip, Color3.fromRGB(70, 160, 255), 1.5)
+	local icon = makeDiamondIcon(chip, 22)
+	icon.Position = UDim2.new(0, 12, 0.5, -11)
+	refs.diamondsText = label(chip, "0", 20, Color3.fromRGB(150, 230, 255), Enum.Font.GothamBlack, {
+		Size = UDim2.new(1, -46, 1, 0),
+		Position = UDim2.new(0, 38, 0, 0),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+
+	-- ===== Left column: profile card + nav =====
+	local col = inst("Frame", {
+		Size = UDim2.new(0, 400, 1, -88),
+		Position = UDim2.new(0, 24, 0, 80),
+		BackgroundTransparency = 1,
+	}, f)
+
 	local card = inst("Frame", {
-		Size = UDim2.new(1, -48, 0, 170),
-		Position = UDim2.new(0, 24, 0, 100),
-		BackgroundColor3 = C.PanelLight,
-	}, panel)
-	corner(card, 10)
+		Size = UDim2.new(1, 0, 0, 330),
+		BackgroundColor3 = C.Panel,
+	}, col)
+	corner(card, 14)
+	stroke(card, C.Blue, 1.5)
 
 	local avatar = inst("ImageLabel", {
-		Size = UDim2.new(0, 64, 0, 64),
+		Size = UDim2.new(0, 96, 0, 96),
 		Position = UDim2.new(0, 16, 0, 16),
 		BackgroundColor3 = C.Bg,
 		Image = "",
 	}, card)
-	corner(avatar, 32)
+	corner(avatar, 48)
 	inst("UICorner", { CornerRadius = UDim.new(1, 0) }, avatar)
 	pcall(function()
-		avatar.Image = Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+		avatar.Image = Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.AvatarBust, Enum.ThumbnailSize.Size420x420)
 	end)
 
 	refs.profileName = label(card, player.DisplayName, 20, C.Text, Enum.Font.GothamBold, {
-		Size = UDim2.new(1, -110, 0, 26),
-		Position = UDim2.new(0, 96, 0, 14),
+		Size = UDim2.new(1, -130, 0, 26),
+		Position = UDim2.new(0, 124, 0, 14),
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
-	refs.profileLevel = label(card, "LEVEL 1", 22, C.Gold, Enum.Font.GothamBlack, {
-		Size = UDim2.new(1, -110, 0, 28),
-		Position = UDim2.new(0, 96, 0, 40),
+	refs.profileLevel = label(card, "LEVEL 1", 16, C.Gold, Enum.Font.GothamBlack, {
+		Size = UDim2.new(1, -130, 0, 22),
+		Position = UDim2.new(0, 124, 0, 40),
 	})
 
-	-- XP bar
+	-- OVR anchor + position chip
+	refs.profileOvr = label(card, "?", 44, C.Gold, Enum.Font.GothamBlack, {
+		Size = UDim2.new(0, 84, 0, 52),
+		Position = UDim2.new(0, 14, 0, 118),
+	})
+	label(card, "OVR", 13, C.TextDim, Enum.Font.GothamBold, {
+		Size = UDim2.new(0, 84, 0, 16),
+		Position = UDim2.new(0, 14, 0, 170),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	local posChip = inst("Frame", {
+		Size = UDim2.new(0, 92, 0, 30),
+		Position = UDim2.new(0, 110, 0, 126),
+		BackgroundColor3 = Color3.fromRGB(24, 36, 64),
+	}, card)
+	corner(posChip, 15)
+	refs.profilePos = label(posChip, "—", 16, C.Cyan or Color3.fromRGB(90, 200, 255), Enum.Font.GothamBlack, {
+		Size = UDim2.new(1, 0, 1, 0),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+
+	-- Six-attribute grid (3 x 2); labels are re-keyed on refresh because
+	-- keepers use a different stat set.
+	refs.statTiles = {}
+	for i = 1, 6 do
+		local tile = inst("Frame", {
+			Size = UDim2.new(0.31, 0, 0, 40),
+			Position = UDim2.new(0.03 + (i - 1) % 3 * 0.325, 0, 0, 196 + math.floor((i - 1) / 3) * 48),
+			BackgroundColor3 = Color3.fromRGB(18, 26, 46),
+		}, card)
+		corner(tile, 8)
+		refs.statTiles[i] = {
+			k = label(tile, "", 13, C.TextDim, Enum.Font.GothamBold, {
+				Size = UDim2.new(0.45, 0, 1, 0),
+				Position = UDim2.new(0, 8, 0, 0),
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}),
+			v = label(tile, "—", 17, C.Text, Enum.Font.GothamBlack, {
+				Size = UDim2.new(0.5, 0, 1, 0),
+				Position = UDim2.new(0.5, 0, 0, 0),
+				TextXAlignment = Enum.TextXAlignment.Right,
+			}),
+		}
+	end
+
+	-- XP bar pinned to card bottom
 	local xpBg = inst("Frame", {
-		Size = UDim2.new(1, -32, 0, 18),
-		Position = UDim2.new(0, 16, 0, 92),
+		Size = UDim2.new(1, -32, 0, 16),
+		Position = UDim2.new(0, 16, 1, -34),
 		BackgroundColor3 = C.Bg,
 	}, card)
-	corner(xpBg, 9)
+	corner(xpBg, 8)
 	refs.xpFill = inst("Frame", {
 		Size = UDim2.new(0, 0, 1, 0),
 		BackgroundColor3 = C.Accent,
 	}, xpBg)
-	corner(refs.xpFill, 9)
-	refs.xpText = label(xpBg, "", 12, C.Text, Enum.Font.GothamBold, {
+	corner(refs.xpFill, 8)
+	refs.xpText = label(xpBg, "", 11, Color3.new(1, 1, 1), Enum.Font.GothamBold, {
 		Size = UDim2.new(1, 0, 1, 0),
 		TextXAlignment = Enum.TextXAlignment.Center,
-		TextColor3 = Color3.new(1, 1, 1),
 	})
 
-	refs.profileDiamonds = label(card, "DIAMONDS: 0", 16, C.Blue, Enum.Font.GothamBold, {
-		Size = UDim2.new(1, -32, 0, 22),
-		Position = UDim2.new(0, 16, 0, 122),
-	})
-	refs.profileStats = label(card, "", 11, C.Text, Enum.Font.Gotham, {
-		Size = UDim2.new(1, -32, 0, 20),
-		Position = UDim2.new(0, 16, 0, 146),
-	})
-
-	-- Menu buttons
-	local menuDefs = {
-		{ "TRAINING", "Stage 3" },
-		{ "PLAY MATCH", "Stage 1" },
-		{ "POSITION", "" },
-		{ "SKILLS", "" },
-		{ "BATTLE PASS", "" },
-		{ "SHOP", "" },
-		{ "QUESTS", "" },
-		{ "SETTINGS", "" },
+	-- Nav rail: full-width PLAY CTA, then a 2-column grid of destinations
+	-- so short screens don't clip the bottom entries.
+	local navY = 348
+	local go = function(dest)
+		if dest == "Pass" and refs.renderPass then refs.renderPass() end
+		if dest == "Shop" and refs.renderShop then refs.renderShop() end
+		if dest == "Quests" and refs.renderQuests then refs.renderQuests() end
+		showScreen(dest)
+	end
+	local railW = 376 -- column width (400) minus side margins
+	navItem(col, 12, navY, railW, 50, "PLAY MATCH", C.Panel, function() go("Modes") end)
+	local items = {
+		{ "TRAINING", "Training" },
+		{ "PROFILE", "Profile" },
+		{ "POSITION", "Position" },
+		{ "SKILLS", "Skills" },
+		{ "BATTLE PASS", "Pass" },
+		{ "SHOP", "Shop" },
+		{ "QUESTS", "Quests" },
+		{ "SETTINGS", "Settings" },
 	}
-	local y = 290
-	for _, def in ipairs(menuDefs) do
-		local b = button(panel, def[1], def[1] == "PLAY MATCH" and C.Accent or C.PanelLight)
-		b.Size = UDim2.new(1, -48, 0, 52)
-		b.Position = UDim2.new(0, 24, 0, y)
-		b.TextSize = 20
-		b.MouseButton1Click:Connect(function()
-			if def[1] == "PLAY MATCH" then
-				showScreen("Modes")
-			elseif def[1] == "TRAINING" then
-				showScreen("Training")
-			elseif def[1] == "POSITION" then
-				showScreen("Position")
-			elseif def[1] == "SKILLS" then
-				showScreen("Skills")
-			elseif def[1] == "BATTLE PASS" then
-				if refs.renderPass then refs.renderPass() end
-				showScreen("Pass")
-			elseif def[1] == "SHOP" then
-				if refs.renderShop then refs.renderShop() end
-				showScreen("Shop")
-			elseif def[1] == "QUESTS" then
-				if refs.renderQuests then refs.renderQuests() end
-				showScreen("Quests")
-			elseif def[1] == "SETTINGS" then
-				showScreen("Settings")
-			else
-				showNotice(def[1], def[2])
-			end
-		end)
-		y += 62
+	local halfW = math.floor((railW - 8) / 2)
+	for i, def in ipairs(items) do
+		local c = (i - 1) % 2
+		local r = math.floor((i - 1) / 2)
+		navItem(col, 12 + c * (halfW + 8), navY + 62 + r * 46, halfW, 40, def[1], C.PanelLight, function() go(def[2]) end)
 	end
 
-	-- Decorative right side
-	label(f, "TRAIN. COMPETE. \nDOMINATE.", 44, Color3.new(1, 1, 1), Enum.Font.GothamBlack, {
-		Size = UDim2.new(0, 520, 0, 140),
-		Position = UDim2.new(0.72, 0, 0.3, 0),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextColor3 = Color3.new(1, 1, 1),
-		TextTransparency = 0.25,
+	-- ===== Centre: hero + supporting cards =====
+	local cx = 440
+	local hero = inst("Frame", {
+		Size = UDim2.new(1, -(cx + 28), 0, 470),
+		Position = UDim2.new(0, cx, 0, 80),
+		BackgroundColor3 = C.Panel,
+	}, f)
+	corner(hero, 16)
+	stroke(hero, C.Blue, 1.5)
+	inst("UIGradient", {
+		Rotation = 0,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 30, 60)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 20, 44)),
+		}),
+	}, hero)
+	-- pitch-line motif inside hero
+	for i = 0, 4 do
+		inst("Frame", {
+			Size = UDim2.new(0.002, 0, 1, 0),
+			Position = UDim2.new(0.18 + i * 0.16, 0, 0, 0),
+			BackgroundColor3 = C.Blue,
+			BackgroundTransparency = 0.82,
+			BorderSizePixel = 0,
+		}, hero)
+	end
+
+	label(hero, "READY TO PLAY?", 42, C.Text, Enum.Font.GothamBlack, {
+		Size = UDim2.new(0.55, 0, 0, 56),
+		Position = UDim2.new(0, 36, 0, 56),
+	})
+	label(hero, "Pick a mode, train your stats,\nand compete for the top.", 17, C.TextDim, Enum.Font.Gotham, {
+		Size = UDim2.new(0.55, 0, 0, 52),
+		Position = UDim2.new(0, 38, 0, 122),
 		TextWrapped = true,
 	})
+	local playBig = button(hero, "PLAY MATCH", C.Accent)
+	playBig.Size = UDim2.new(0, 240, 0, 60)
+	playBig.Position = UDim2.new(0, 36, 0, 210)
+	playBig.TextSize = 22
+	playBig.MouseButton1Click:Connect(function() go("Modes") end)
+	local trainBtn = button(hero, "TRAINING", C.Blue)
+	trainBtn.Size = UDim2.new(0, 160, 0, 44)
+	trainBtn.Position = UDim2.new(0, 292, 0, 218)
+	trainBtn.MouseButton1Click:Connect(function() go("Training") end)
+
+	-- Decorative ball, right side of hero
+	local ballIcon = makeBallIcon(hero, 300)
+	ballIcon.Position = UDim2.new(1, -330, 0.5, -150)
+	ballIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+
+	-- Supporting cards row under hero; widths derive from the viewport so
+	-- they reflow on narrow screens instead of overflowing.
+	local cardsY = 570
+	local viewportX = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X) or 1920
+	local availW = math.max(600, viewportX - cx - 40)
+	local cardW = math.floor((availW - 32) / 3)
+	refs.miniCards = {}
+	local function miniCard(idx, title, getText, dest)
+		local c = inst("Frame", {
+			Size = UDim2.new(0, cardW, 0, 120),
+			Position = UDim2.new(0, cx + (idx - 1) * (cardW + 16), 0, cardsY),
+			BackgroundColor3 = C.Panel,
+		}, f)
+		corner(c, 12)
+		stroke(c, C.PanelLight)
+		label(c, title, 13, C.TextDim, Enum.Font.GothamBold, {
+			Size = UDim2.new(1, -20, 0, 20),
+			Position = UDim2.new(0, 12, 0, 10),
+		})
+		local val = label(c, "", 20, C.Text, Enum.Font.GothamBlack, {
+			Size = UDim2.new(1, -20, 0, 30),
+			Position = UDim2.new(0, 12, 0, 34),
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		})
+		local sub = label(c, "", 12, C.TextDim, Enum.Font.Gotham, {
+			Size = UDim2.new(1, -20, 0, 18),
+			Position = UDim2.new(0, 12, 0, 66),
+		})
+		local goBtn = button(c, "OPEN", C.PanelLight)
+		goBtn.Size = UDim2.new(0, 80, 0, 32)
+		goBtn.Position = UDim2.new(1, -92, 0, 76)
+		goBtn.TextSize = 13
+		goBtn.MouseButton1Click:Connect(function() go(dest) end)
+		table.insert(refs.miniCards, function()
+			val.Text, sub.Text = getText()
+		end)
+		return c
+	end
+	miniCard(1, "YOUR POSITION", function()
+		return tostring(data and data.Position or "—"), "Tap to change"
+	end, "Position")
+	miniCard(2, "BATTLE PASS", function()
+		local lvl = data and data.Level or 1
+		return "LVL " .. lvl, "View rewards"
+	end, "Pass")
+	miniCard(3, "CAREER", function()
+		local s = data and data.Stats or {}
+		return (s.Wins or 0) .. "W - " .. (s.Losses or 0) .. "L", (s.Goals or 0) .. " goals"
+	end, "Profile")
+end
+
+local function buildProfile()
+	local f = inst("Frame", {
+		Size = UDim2.new(1, 0, 1, 0),
+		BackgroundTransparency = 1,
+		Visible = false,
+	}, gui)
+	refs.screens.Profile = f
+
+	label(f, "PLAYER PROFILE", 34, C.Text, Enum.Font.GothamBlack, {
+		Size = UDim2.new(1, 0, 0, 56),
+		Position = UDim2.new(0, 40, 0, 76),
+	})
+
+	-- Identity card
+	local card = inst("Frame", {
+		Size = UDim2.new(0, 460, 0, 360),
+		Position = UDim2.new(0, 40, 0, 150),
+		BackgroundColor3 = C.Panel,
+	}, f)
+	corner(card, 14)
+	stroke(card, C.Gold, 2)
+
+	local avatar = inst("ImageLabel", {
+		Size = UDim2.new(0, 120, 0, 120),
+		Position = UDim2.new(0, 20, 0, 20),
+		BackgroundColor3 = C.Bg,
+		Image = "",
+	}, card)
+	corner(avatar, 60)
+	inst("UICorner", { CornerRadius = UDim.new(1, 0) }, avatar)
+	pcall(function()
+		avatar.Image = Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.AvatarBust, Enum.ThumbnailSize.Size420x420)
+	end)
+
+	refs.pfName = label(card, player.DisplayName, 24, C.Text, Enum.Font.GothamBlack, {
+		Size = UDim2.new(1, -160, 0, 30),
+		Position = UDim2.new(0, 156, 0, 20),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	refs.pfLevel = label(card, "LEVEL 1", 18, C.Gold, Enum.Font.GothamBlack, {
+		Size = UDim2.new(1, -160, 0, 24),
+		Position = UDim2.new(0, 156, 0, 52),
+	})
+	refs.pfOvr = label(card, "?", 56, C.Gold, Enum.Font.GothamBlack, {
+		Size = UDim2.new(0, 110, 0, 64),
+		Position = UDim2.new(0, 20, 0, 160),
+	})
+	label(card, "OVERALL", 14, C.TextDim, Enum.Font.GothamBold, {
+		Size = UDim2.new(0, 110, 0, 18),
+		Position = UDim2.new(0, 20, 0, 224),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	refs.pfPos = label(card, "—", 20, C.Cyan or Color3.fromRGB(90, 200, 255), Enum.Font.GothamBlack, {
+		Size = UDim2.new(0, 140, 0, 34),
+		Position = UDim2.new(0, 142, 0, 168),
+	})
+	label(card, "POSITION", 12, C.TextDim, Enum.Font.GothamBold, {
+		Size = UDim2.new(0, 140, 0, 16),
+		Position = UDim2.new(0, 142, 0, 202),
+	})
+
+	-- attribute grid (large)
+	local grid = inst("Frame", {
+		Size = UDim2.new(0, 460, 0, 250),
+		Position = UDim2.new(0, 530, 0, 150),
+		BackgroundColor3 = C.Panel,
+	}, f)
+	corner(grid, 14)
+	stroke(grid, C.PanelLight)
+	label(grid, "ATTRIBUTES", 18, C.Text, Enum.Font.GothamBlack, {
+		Size = UDim2.new(1, 0, 0, 34),
+		Position = UDim2.new(0, 0, 0, 14),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	refs.pfStatTiles = {}
+	for i = 1, 6 do
+		local col = (i - 1) % 3
+		local row = math.floor((i - 1) / 3)
+		local tile = inst("Frame", {
+			Size = UDim2.new(0, 130, 0, 84),
+			Position = UDim2.new(0, 30 + col * 145, 0, 60 + row * 96),
+			BackgroundColor3 = Color3.fromRGB(18, 26, 46),
+		}, grid)
+		corner(tile, 10)
+		refs.pfStatTiles[i] = {
+			k = label(tile, "", 16, C.TextDim, Enum.Font.GothamBold, {
+				Size = UDim2.new(1, 0, 0, 22),
+				Position = UDim2.new(0, 0, 0, 10),
+				TextXAlignment = Enum.TextXAlignment.Center,
+			}),
+			v = label(tile, "—", 30, C.Text, Enum.Font.GothamBlack, {
+				Size = UDim2.new(1, 0, 0, 40),
+				Position = UDim2.new(0, 0, 0, 38),
+				TextXAlignment = Enum.TextXAlignment.Center,
+			}),
+		}
+	end
+
+	-- career stats
+	local career = inst("Frame", {
+		Size = UDim2.new(0, 460, 0, 176),
+		Position = UDim2.new(0, 40, 0, 540),
+		BackgroundColor3 = C.Panel,
+	}, f)
+	corner(career, 14)
+	stroke(career, C.PanelLight)
+	label(career, "CAREER", 18, C.Text, Enum.Font.GothamBlack, {
+		Size = UDim2.new(1, 0, 0, 34),
+		Position = UDim2.new(0, 0, 0, 12),
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	refs.pfCareer = {}
+	local careerDefs = {
+		{ "MATCHES", "Matches" }, { "WINS", "Wins" }, { "LOSSES", "Losses" },
+		{ "GOALS", "Goals" }, { "ASSISTS", "Assists" }, { "SAVES", "Saves" },
+	}
+	for i, d in ipairs(careerDefs) do
+		local col = (i - 1) % 3
+		local row = math.floor((i - 1) / 3)
+		local tile = inst("Frame", {
+			Size = UDim2.new(0, 130, 0, 56),
+			Position = UDim2.new(0, 25 + col * 140, 0, 44 + row * 64),
+			BackgroundColor3 = Color3.fromRGB(18, 26, 46),
+		}, career)
+		corner(tile, 10)
+		refs.pfCareer[d[1]] = label(tile, "0", 24, C.Text, Enum.Font.GothamBlack, {
+			Size = UDim2.new(1, 0, 0, 30),
+			Position = UDim2.new(0, 0, 0, 4),
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
+		label(tile, d[1], 11, C.TextDim, Enum.Font.GothamBold, {
+			Size = UDim2.new(1, 0, 0, 16),
+			Position = UDim2.new(0, 0, 0, 34),
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
+	end
+
+	local back = button(f, "BACK", C.PanelLight)
+	back.Size = UDim2.new(0, 140, 0, 44)
+	back.Position = UDim2.new(0, 40, 1, -70)
+	back.MouseButton1Click:Connect(function() showScreen("Menu") end)
 end
 
 showNotice = function(title, stage)
@@ -1376,6 +1814,59 @@ function UIController.Init(tutorial)
 		DisplayOrder = 10,
 	}, PlayerGui)
 
+	-- Full-bleed hub backdrop: covers the Roblox topbar strip too
+	-- (IgnoreGuiInset), so no sky/pitch leaks around the hub edges.
+	-- Hidden only while a real match is on screen.
+	local backdropGui = inst("ScreenGui", {
+		Name = "HubBackdrop",
+		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
+		DisplayOrder = 5,
+	}, PlayerGui)
+	refs.backdrop = backdropGui
+	local bd = inst("CanvasGroup", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(7, 12, 26),
+	}, backdropGui)
+	inst("UIGradient", {
+		Rotation = 115,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(5, 9, 22)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(10, 20, 48)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(14, 42, 86)),
+		}),
+	}, bd)
+	-- faint pitch-stripe banding
+	for i = 0, 5 do
+		inst("Frame", {
+			Size = UDim2.new(1, 0, 0.09, 0),
+			Position = UDim2.new(0, 0, i / 5, 0),
+			BackgroundColor3 = Color3.fromRGB(16, 60, 44),
+			BackgroundTransparency = 0.86,
+			BorderSizePixel = 0,
+		}, bd)
+	end
+	-- two soft light beams for depth
+	for i, cfg in ipairs({ { x = 0.18, rot = 16, w = 0.12 }, { x = 0.82, rot = -16, w = 0.12 } }) do
+		local beam = inst("Frame", {
+			Size = UDim2.new(cfg.w, 0, 1.2, 0),
+			Position = UDim2.new(cfg.x, 0, -0.1, 0),
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundColor3 = Color3.fromRGB(70, 140, 255),
+			BackgroundTransparency = 0.9,
+			BorderSizePixel = 0,
+			Rotation = cfg.rot,
+		}, bd)
+		inst("UIGradient", {
+			Rotation = 90,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.2),
+				NumberSequenceKeypoint.new(0.7, 1),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}, beam)
+	end
+
 	-- Phone/tablet scaling: shrink offset-based UI on small viewports.
 	local uiScale = inst("UIScale", { Scale = 1 }, gui)
 	local function fitViewport()
@@ -1401,6 +1892,7 @@ function UIController.Init(tutorial)
 
 	buildWelcome()
 	buildMenu()
+	buildProfile()
 	buildNotice()
 	buildModes()
 	buildDuelPanel()

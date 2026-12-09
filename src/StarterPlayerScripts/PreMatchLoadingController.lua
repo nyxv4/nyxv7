@@ -88,6 +88,48 @@ local function tween(obj, time, goal, style)
 	return t
 end
 
+-- Builds a procedural football (white sphere + dark panel patches) for the
+-- ViewportFrame. Pure code geometry — no mesh/texture asset IDs.
+local function makeBallModel(): Model?
+	local ok, model = pcall(function()
+		local m = Instance.new("Model")
+		m.Name = "CinematicBall"
+		local core = Instance.new("Part")
+		core.Name = "Core"
+		core.Shape = Enum.PartType.Ball
+		core.Size = Vector3.new(2.2, 2.2, 2.2)
+		core.Color = Color3.fromRGB(245, 247, 252)
+		core.Material = Enum.Material.SmoothPlastic
+		core.Anchored = true
+		core.CanCollide = false
+		core.CanQuery = false
+		core.CanTouch = false
+		core.Parent = m
+		local PATCHES = 14
+		local golden = math.pi * (3 - math.sqrt(5))
+		for i = 0, PATCHES - 1 do
+			local y = 1 - (i + 0.5) / PATCHES * 2
+			local r = math.sqrt(math.max(0, 1 - y * y))
+			local theta = golden * i
+			local dir = Vector3.new(math.cos(theta) * r, y, math.sin(theta) * r)
+			local patch = Instance.new("Part")
+			patch.Name = "Panel"
+			patch.Shape = Enum.PartType.Ball
+			patch.Size = Vector3.new(0.62, 0.62, 0.18)
+			patch.Color = Color3.fromRGB(28, 32, 42)
+			patch.Material = Enum.Material.SmoothPlastic
+			patch.Anchored = true
+			patch.CanCollide = false
+			patch.CanQuery = false
+			patch.CanTouch = false
+			patch.CFrame = CFrame.new(dir * 1.04) * CFrame.lookAt(Vector3.zero, dir)
+			patch.Parent = m
+		end
+		return m
+	end)
+	return ok and model or nil
+end
+
 -- Bust thumbnail for a player; falls back to a nil image (caller shows a
 -- silhouette) if the fetch fails.
 local function bustImage(imageLabel, userId)
@@ -256,6 +298,28 @@ function PreMatchLoading.Play(modeKey: string, modeTitle: string, onDone: () -> 
 		Position = UDim2.new(0, 0, 0, 140),
 	})
 
+	-- Hero football: a real 3D ball rendered in a ViewportFrame, slowly
+	-- spinning on the same clock that drives the bar. Built once, cheap.
+	local ballModel = makeBallModel()
+	local ballSpin = nil
+	if ballModel then
+		local vp = inst("ViewportFrame", {
+			Size = UDim2.fromOffset(190, 190),
+			Position = UDim2.new(0.5, -95, 0, 168),
+			BackgroundTransparency = 1,
+			Ambient = Color3.fromRGB(90, 100, 130),
+			LightColor = Color3.fromRGB(255, 240, 210),
+			LightDirection = Vector3.new(-0.4, -1, -0.6),
+		}, root)
+		local cam = inst("Camera", {
+			CFrame = CFrame.new(Vector3.new(4.2, 2.6, 4.2), Vector3.zero),
+		}, vp)
+		vp.CurrentCamera = cam
+		ballModel:PivotTo(CFrame.new(0, 0, 0))
+		ballModel.Parent = vp
+		ballSpin = ballModel
+	end
+
 	-- Player figures: centre = local player, sides = other players or
 	-- silhouettes when nobody else is in the server yet.
 	local others = {}
@@ -335,6 +399,9 @@ function PreMatchLoading.Play(modeKey: string, modeTitle: string, onDone: () -> 
 	end
 	conn = RunService.RenderStepped:Connect(function()
 		local t = os.clock() - start
+		if ballSpin then
+			ballSpin:PivotTo(CFrame.Angles(0, t * 0.9, 0))
+		end
 		local pct = math.clamp(t / BAR_TIME, 0, 1)
 		barFill.Size = UDim2.new(pct, 0, 1, 0)
 		percent.Text = math.floor(pct * 100) .. "%"
