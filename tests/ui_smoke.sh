@@ -17,6 +17,8 @@ s/require\(ReplicatedStorage\.Config\)/Config/g
 s/require\(ReplicatedStorage\.RemoteDefs\)/Remotes/g
 s/require\(script\.Parent\.GoalCelebration\)/GoalCelebration/g
 s/require\(script\.Parent\.PreMatchLoadingController\)/PreMatchLoading/g
+s/require\(needSibling\("([A-Za-z]+)"\)\)/\1/g
+s/require\(needController\("([A-Za-z]+)"\)\)/\1/g
 s/require\(Controllers\.([A-Za-z]+)\)/\1/g
 SEDEOF
 

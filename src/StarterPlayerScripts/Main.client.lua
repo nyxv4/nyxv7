@@ -31,31 +31,67 @@ local ok, err = pcall(function()
 	local Controllers = script.Parent
 	local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-	-- Controllers are sibling ModuleScripts in PlayerScripts. WaitForChild
-	-- with a timeout gives a clear error if a stale place file is missing one.
-	local function checkController(name)
-		assert(Controllers:WaitForChild(name, 10), name .. " ModuleScript is missing from PlayerScripts")
+	-- Boot diagnostics: dump what the client actually received in
+	-- PlayerScripts so a missing module shows its real location.
+	local function describe(m)
+		local okN, n = pcall(function() return m.Name end)
+		local okC, c = pcall(function() return m.ClassName end)
+		return tostring(okN and n or "?") .. " (" .. tostring(okC and c or "?") .. ")"
 	end
-	checkController("UIController")
-	checkController("ControlsController")
-	checkController("TutorialController")
-	checkController("PenaltyController")
-	checkController("DribbleAnimator")
-	checkController("PlayerCard")
+	local names = {}
+	for _, c in ipairs(Controllers:GetChildren()) do
+		names[#names + 1] = describe(c)
+	end
+	print("[BOOT DIAGNOSTIC] PlayerScripts children: " .. table.concat(names, ", "))
 
-	local UIController = require(Controllers.UIController)
-	local ControlsController = require(Controllers.ControlsController)
-	local TutorialController = require(Controllers.TutorialController)
-	local PenaltyController = require(Controllers.PenaltyController)
-	local DribbleAnimator = require(Controllers.DribbleAnimator)
-	local PlayerCard = require(Controllers.PlayerCard)
+	-- Controllers are sibling ModuleScripts. Search direct children, then
+	-- nested descendants, then wait — with the StarterPlayer service copy
+	-- as a last resort for Studio play-test edge cases.
+	local function needController(name)
+		local m = Controllers:FindFirstChild(name)
+		if not m then
+			for _, d in ipairs(Controllers:GetDescendants()) do
+				if d.Name == name and d:IsA("ModuleScript") then
+					m = d
+					break
+				end
+			end
+		end
+		if not m then
+			m = Controllers:WaitForChild(name, 10)
+		end
+		if not m then
+			local okSps, sps = pcall(function()
+				return game:GetService("StarterPlayer"):WaitForChild("StarterPlayerScripts", 5)
+			end)
+			if okSps and sps then
+				m = sps:FindFirstChild(name) or sps:WaitForChild(name, 5)
+			end
+		end
+		if m then
+			print("[CONTROLLER FOUND] " .. name .. " -> " .. describe(m))
+			return m
+		end
+		error("[CONTROLLER MISSING] " .. name, 0)
+	end
+
+	local UIController = require(needController("UIController"))
+	local ControlsController = require(needController("ControlsController"))
+	local TutorialController = require(needController("TutorialController"))
+	local PenaltyController = require(needController("PenaltyController"))
+	local DribbleAnimator = require(needController("DribbleAnimator"))
+	local PlayerCard = require(needController("PlayerCard"))
 	local Remotes = require(ReplicatedStorage.RemoteDefs)
 
 	ControlsController.ActionHook = TutorialController.NoteAction
 	ControlsController.Init()
+	print("[CONTROLLER INITIALIZED] ControlsController")
 	PenaltyController.Init()
+	print("[CONTROLLER INITIALIZED] PenaltyController")
 	DribbleAnimator.Init()
+	print("[CONTROLLER INITIALIZED] DribbleAnimator")
 	UIController.Init(TutorialController)
+	print("[CONTROLLER INITIALIZED] UIController")
 
 	Remotes.Get("CardReveal").OnClientEvent:Connect(function(data)
 		if type(data) == "table" and data.OVR then
